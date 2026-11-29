@@ -1,0 +1,859 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chercheur de formules — Régression Linéaire Simple &amp; ANOVA</title>
+<style>
+  :root{
+    --couleur-fond:#f6f7f9;
+    --couleur-carte:#ffffff;
+    --couleur-bordure:#dcdfe3;
+    --couleur-accent:#2f6fed;
+    --couleur-connu:#1f8a4d;
+    --couleur-connu-fond:#e6f6ec;
+    --couleur-manque:#b3541e;
+    --couleur-manque-fond:#fdecdd;
+    --couleur-erreur-fond:#fdeceb;
+    --couleur-erreur-texte:#a32626;
+  }
+  *{ box-sizing:border-box; }
+  body{
+    margin:0; padding:1rem; background:var(--couleur-fond);
+    font-family:"Segoe UI", Roboto, Arial, sans-serif; color:#222;
+    line-height:1.4;
+  }
+  h1{ font-size:1.3rem; margin:0 0 .3rem; }
+  h2{ font-size:1.05rem; margin:0 0 .5rem; }
+  .sous-titre{ color:#555; margin:0 0 1rem; font-size:.95rem; }
+  main{ max-width:900px; margin:0 auto; display:flex; flex-direction:column; gap:1rem; }
+  section{
+    background:var(--couleur-carte); border:1px solid var(--couleur-bordure);
+    border-radius:8px; padding:1rem;
+  }
+  label{ font-weight:600; display:block; margin-bottom:.4rem; }
+
+  /* ---------- Zone A : recherche + autosuggestion ---------- */
+  #conteneurFiltreA{ position:relative; }
+  #filtreA{
+    width:100%; padding:.5rem; font-size:1rem; border:1px solid var(--couleur-bordure);
+    border-radius:6px; margin-bottom:.5rem;
+  }
+  #autosuggestion{
+    position:absolute; top:100%; left:0; right:0; z-index:50;
+    background:#fff; border:1px solid var(--couleur-bordure); border-top:none;
+    border-radius:0 0 6px 6px; max-height:220px; overflow-y:auto;
+    display:none; box-shadow:0 4px 12px rgba(0,0,0,.1);
+  }
+  #autosuggestion.visible{ display:block; }
+  #autosuggestion .sug-item{
+    padding:.45rem .6rem; cursor:pointer; border-bottom:1px solid #eee;
+    display:flex; flex-wrap:wrap; gap:.3rem; align-items:baseline;
+  }
+  #autosuggestion .sug-item:last-child{ border-bottom:none; }
+  #autosuggestion .sug-item .lbl{ font-weight:600; }
+  #autosuggestion .sug-item .nom{ color:#666; font-size:.82rem; }
+  #autosuggestion .sug-item:hover,
+  #autosuggestion .sug-item.survol{ background:#f0f4ff; }
+  #autosuggestion .sug-item.selectionne{ background:var(--couleur-accent); color:#fff; }
+  #autosuggestion .sug-item.selectionne .nom{ color:#e4ebff; }
+  #autosuggestion .aucune-correspondance{ padding:.5rem .6rem; color:#888; font-style:italic; }
+
+  #listeA{
+    width:100%; max-height:260px; overflow-y:auto; border:1px solid var(--couleur-bordure);
+    border-radius:6px; background:#fff;
+  }
+  #listeA:focus{ outline:2px solid var(--couleur-accent); outline-offset:1px; }
+  #listeA .option{
+    padding:.5rem .6rem; cursor:pointer; border-bottom:1px solid #eee;
+    display:flex; flex-wrap:wrap; gap:.4rem; align-items:baseline;
+  }
+  #listeA .option:last-child{ border-bottom:none; }
+  #listeA .option .lbl{ font-weight:600; }
+  #listeA .option .nom{ color:#666; font-size:.85rem; }
+  #listeA .option:hover{ background:#f0f4ff; }
+  #listeA .option.survol-clavier{ background:#e8eefc; }
+  #listeA .option.selectionne{ background:var(--couleur-accent); color:#fff; }
+  #listeA .option.selectionne .nom{ color:#e4ebff; }
+  #listeA .aucune-correspondance{ padding:.6rem; color:#888; font-style:italic; }
+  #selectionActuelle{
+    margin-top:.5rem; padding:.5rem .7rem; border-radius:6px;
+    background:var(--couleur-connu-fond); color:var(--couleur-connu); font-size:.95rem;
+    min-height:1.6em;
+  }
+  #selectionActuelle:empty{ display:none; }
+
+  /* ---------- Zone B : checkboxes ---------- */
+  fieldset{ border:1px solid var(--couleur-bordure); border-radius:6px; margin:0 0 .7rem; padding:.6rem; }
+  fieldset legend{ font-weight:600; padding:0 .3rem; }
+  .grille-cases{
+    display:grid; grid-template-columns:repeat(auto-fill, minmax(230px,1fr));
+    gap:.3rem .8rem;
+  }
+  .grille-cases label{
+    font-weight:400; display:flex; align-items:baseline; gap:.4rem; margin:0; cursor:pointer;
+  }
+  .grille-cases input{ flex-shrink:0; }
+  #decocherTout{
+    margin-top:.4rem; background:none; border:1px solid var(--couleur-bordure);
+    border-radius:5px; padding:.3rem .7rem; cursor:pointer; font-size:.85rem;
+  }
+
+  /* ---------- Zone résultat ---------- */
+  #resultat .entete{ margin-bottom:.6rem; }
+  #resultat .entete .nomQuestion{ font-size:1.1rem; font-weight:700; }
+  #resultat .entete .description{ color:#555; font-size:.9rem; }
+
+  .boite-info{ background:#eaf1ff; border:1px solid #bcd1fb; border-radius:6px; padding:.6rem .8rem; margin:.5rem 0; }
+  .boite-avertissement{ background:var(--couleur-manque-fond); border:1px solid #f0c39a; border-radius:6px; padding:.6rem .8rem; margin:.5rem 0; color:var(--couleur-manque); }
+  .boite-erreur{ background:var(--couleur-erreur-fond); color:var(--couleur-erreur-texte); border:1px solid #f3b9b4; border-radius:6px; padding:.6rem .8rem; }
+
+  .noeud{ margin:.25rem 0; }
+  .noeud > .nom-noeud{ font-weight:600; }
+  .note{ color:#777; font-size:.8rem; font-weight:400; }
+
+  .feuille{ display:inline-block; padding:.15rem .55rem; border-radius:5px; font-size:.92rem; }
+  .feuille.connu{ background:var(--couleur-connu-fond); color:var(--couleur-connu); }
+  .feuille.manquant{ background:var(--couleur-manque-fond); color:var(--couleur-manque); }
+  .feuille.cycle{ background:#eee; color:#888; font-style:italic; }
+  .badge{ font-size:.72rem; font-weight:600; margin-left:.4rem; text-transform:uppercase; }
+
+  details.formule{
+    margin:.3rem 0 .3rem .1rem; border-left:3px solid var(--couleur-accent);
+    padding-left:.6rem;
+  }
+  details.formule > summary{
+    cursor:pointer; font-size:1rem; padding:.15rem 0;
+  }
+  details.formule > summary::marker{ color:var(--couleur-accent); }
+  .entrees{
+    margin:.25rem 0 .25rem 1rem; padding-left:.7rem;
+    border-left:2px solid #e3e6ea;
+  }
+
+  sub, sup{ font-size:.7em; }
+
+  #resultat [data-id], #listeGlossaire [data-id]{ cursor:help; }
+  .terme, .nom-noeud[data-id]{
+    border-bottom:1px dotted #888;
+  }
+  #infoBulle{
+    position:fixed; max-width:280px; background:#222; color:#fff;
+    padding:.5rem .7rem; border-radius:6px; font-size:.85rem;
+    box-shadow:0 2px 10px rgba(0,0,0,.3); z-index:100; display:none;
+  }
+
+  #listeGlossaire{ margin-top:.5rem; }
+  .entree-glossaire{ padding:.3rem 0; border-bottom:1px solid #eee; }
+  .entree-glossaire .lbl{ font-weight:600; margin-right:.4rem; }
+  #glossaireDetails > summary{ cursor:pointer; font-weight:600; }
+
+  #exporterImage{
+    background:var(--couleur-accent); color:#fff; border:none; border-radius:6px;
+    padding:.4rem .8rem; cursor:pointer; font-size:.9rem; margin-bottom:.6rem;
+  }
+  #exporterImage:disabled{ opacity:.6; cursor:wait; }
+  #statutExport{ font-size:.85rem; color:#555; margin-bottom:.4rem; }
+
+  footer{ text-align:center; color:#888; font-size:.8rem; margin-top:1rem; }
+</style>
+</head>
+<body>
+<main>
+
+  <header>
+    <h1>Chercheur de formules — Régression Linéaire Simple &amp; ANOVA</h1>
+    <p class="sous-titre">
+      1) Choisis la quantité que tu veux calculer (A). 2) Coche ce que tu as déjà (B) — ou laisse B vide
+      pour voir toutes les formules possibles. Le résultat se mets à jour automatiquement.
+    </p>
+  </header>
+
+  <!-- ===================== ZONE A ===================== -->
+  <section id="zoneA">
+    <h2>A — Qu'est-ce que tu cherches ?</h2>
+    <label for="filtreA">Rechercher (ex : pente, R², F, résidu...)</label>
+    <div id="conteneurFiltreA">
+      <input type="text" id="filtreA" placeholder="Tape un mot-clé pour filtrer la liste ci-dessous..." autocomplete="off">
+      <div id="autosuggestion" role="listbox" aria-label="Autosuggestions"></div>
+    </div>
+    <div id="listeA" role="listbox" aria-label="Résultats de recherche" tabindex="0"></div>
+    <div id="selectionActuelle" aria-live="polite"></div>
+  </section>
+
+  <!-- ===================== ZONE B ===================== -->
+  <section id="zoneB">
+    <h2>B — Qu'est-ce que tu as déjà (coché) ?</h2>
+    <fieldset>
+      <legend>Données brutes / données de l'énoncé</legend>
+      <div class="grille-cases" id="casesBrutes"></div>
+    </fieldset>
+    <fieldset>
+      <legend>Quantités déjà calculées</legend>
+      <div class="grille-cases" id="casesCalculees"></div>
+    </fieldset>
+    <button id="decocherTout" type="button">Décocher tout</button>
+  </section>
+
+  <!-- ===================== RESULTAT ===================== -->
+  <section id="zoneResultat">
+    <h2>Résultat</h2>
+    <button id="exporterImage" type="button">⬇ Exporter en image (PNG)</button>
+    <div id="statutExport" aria-live="polite"></div>
+    <div id="resultat"></div>
+  </section>
+
+  <!-- ===================== GLOSSAIRE ===================== -->
+  <section id="zoneGlossaire">
+    <h2>Glossaire</h2>
+    <details id="glossaireDetails">
+      <summary>Afficher tous les symboles et leur définition</summary>
+      <div id="listeGlossaire"></div>
+    </details>
+  </section>
+
+  <footer>Outil de révision RLS / ANOVA — Code de Mat (aucune donnée envoyée, tout tourne dans le navigateur).</footer>
+</main>
+
+<script>
+/* =========================================================================
+   GRAPHE DE QUANTITES
+   ========================================================================= */
+
+const B1 = 'β̂<sub>1</sub>';
+const B0 = 'β̂<sub>0</sub>';
+const XB = 'x̅';
+const YB = 'y̅';
+const XI = 'x<sub>i</sub>';
+const YI = 'y<sub>i</sub>';
+const YH = 'ŷ<sub>i</sub>';
+
+const GRAPH = {
+  n:        { groupe:'brut', label:'n', nom:"taille de l'échantillon (nombre d'observations)", alias:'effectif taille echantillon', formulas:[] },
+  Sx:       { groupe:'brut', label:'Σx', nom:'somme des x', alias:'somme x', formulas:[] },
+  Sy:       { groupe:'brut', label:'Σy', nom:'somme des y', alias:'somme y', formulas:[] },
+  Sx2:      { groupe:'brut', label:'Σx<sup>2</sup>', nom:'somme des x au carré', alias:'somme x carre sx2', formulas:[] },
+  Sy2:      { groupe:'brut', label:'Σy<sup>2</sup>', nom:'somme des y au carré', alias:'somme y carre sy2', formulas:[] },
+  Sxyraw:   { groupe:'brut', label:'Σxy', nom:'somme des produits x·y', alias:'somme xy produit sxy brut', formulas:[] },
+  xi:       { groupe:'brut', label:XI, nom:'valeurs individuelles de x (données brutes)', alias:'valeurs x observations x', formulas:[] },
+  yi:       { groupe:'brut', label:YI, nom:'valeurs individuelles de y (données brutes)', alias:'valeurs y observations y', formulas:[] },
+  tcrit:    { groupe:'brut', label:'t<sub>(n−2 ; 0.975)</sub>', nom:'valeur critique de Student lue dans la table (ddl = n−2, seuil 0.975)', alias:'table student quantile valeur critique', formulas:[] },
+  beta10:   { groupe:'brut', label:'β1<sub>0</sub>', nom:'valeur théorique de β1 testée sous H0 (souvent 0)', alias:'hypothese h0 beta1 theorique test', formulas:[] },
+  beta00:   { groupe:'brut', label:'β0<sub>0</sub>', nom:'valeur théorique de β0 testée sous H0 (souvent 0)', alias:'hypothese h0 beta0 theorique test', formulas:[] },
+
+  xbar: { groupe:'calc', label:XB, nom:'moyenne des x', alias:'moyenne x xbar mean x barre barre',
+    formulas:[ {expr:`${XB} = Σx / n`, inputs:['Sx','n']} ] },
+
+  ybar: { groupe:'calc', label:YB, nom:'moyenne des y', alias:'moyenne y ybar mean y barre barre',
+    formulas:[ {expr:`${YB} = Σy / n`, inputs:['Sy','n']} ] },
+
+  Sxx: { groupe:'calc', label:'S<sub>xx</sub>', nom:'somme des carrés des écarts de x à leur moyenne', alias:'sxx variance x',
+    formulas:[
+      {expr:`S<sub>xx</sub> = Σ(${XI} − ${XB})²`, inputs:['xi','xbar']},
+      {expr:`S<sub>xx</sub> = Σx² − n·${XB}²`,    inputs:['Sx2','n','xbar']},
+      {expr:`S<sub>xx</sub> = n·Var(X)`,          inputs:['varX','n']}
+    ] },
+
+  Syy: { groupe:'calc', label:'S<sub>yy</sub>', nom:'somme des carrés des écarts de y à leur moyenne', alias:'syy variance y',
+    formulas:[
+      {expr:`S<sub>yy</sub> = Σ(${YI} − ${YB})²`, inputs:['yi','ybar']},
+      {expr:`S<sub>yy</sub> = Σy² − n·${YB}²`,    inputs:['Sy2','n','ybar']},
+      {expr:`S<sub>yy</sub> = n·Var(Y)`,          inputs:['varY','n']}
+    ] },
+
+  Sxy: { groupe:'calc', label:'S<sub>xy</sub>', nom:'somme des produits des écarts (covariance non normalisée)', alias:'sxy covariance',
+    formulas:[
+      {expr:`S<sub>xy</sub> = Σ(${XI} − ${XB})(${YI} − ${YB})`, inputs:['xi','yi','xbar','ybar']},
+      {expr:`S<sub>xy</sub> = Σxy − n·${XB}·${YB}`,             inputs:['Sxyraw','n','xbar','ybar']},
+      {expr:`S<sub>xy</sub> = n·Cov(X,Y)`,                      inputs:['covXY','n']}
+    ] },
+
+  beta1: { groupe:'calc', label:B1, nom:'coefficient de pente estimé de la droite de régression', alias:'pente coefficient directeur slope b1 beta1 chapeau hat',
+    formulas:[ {expr:`${B1} = S<sub>xy</sub> / S<sub>xx</sub>`, inputs:['Sxy','Sxx']} ] },
+
+  beta0: { groupe:'calc', label:B0, nom:"ordonnée à l'origine estimée de la droite de régression", alias:'ordonnee origine intercept constante b0 beta0 chapeau hat',
+    formulas:[ {expr:`${B0} = ${YB} − ${B1}·${XB}`, inputs:['ybar','beta1','xbar']} ] },
+
+  yhat: { groupe:'calc', label:YH, nom:'valeur ajustée (prédite) de y pour une observation i', alias:'valeur ajustee predite fitted yhat y chapeau hat',
+    formulas:[ {expr:`${YH} = ${B0} + ${B1}·${XI}`, inputs:['beta0','beta1','xi']} ] },
+
+  ei: { groupe:'calc', label:'e<sub>i</sub>', nom:"résidu de l'observation i (écart entre valeur observée et ajustée)", alias:'residu erreur residual',
+    formulas:[ {expr:`e<sub>i</sub> = ${YI} − ${YH}`, inputs:['yi','yhat']} ] },
+
+  SCT: { groupe:'calc', label:'SCT', nom:'somme des carrés totale (variabilité totale de y)', alias:'somme carres totale total sum squares', note:'(ddl = n−1)',
+    formulas:[
+      {expr:`SCT = S<sub>yy</sub>`, inputs:['Syy']},
+      {expr:`SCT = Σ(${YI} − ${YB})²`, inputs:['yi','ybar']}
+    ] },
+
+  SCE: { groupe:'calc', label:'SCE', nom:'somme des carrés expliquée par la régression', alias:'somme carres expliquee explained sum squares', note:'(ddl = 1)',
+    formulas:[
+      {expr:`SCE = ${B1}²·S<sub>xx</sub>`, inputs:['beta1','Sxx']},
+      {expr:`SCE = Σ(${YH} − ${YB})²`,     inputs:['yhat','ybar']},
+      {expr:`SCE = SCT − SCR`,             inputs:['SCT','SCR']}
+    ] },
+
+  SCR: { groupe:'calc', label:'SCR', nom:'somme des carrés résiduelle (non expliquée)', alias:'somme carres residuelle residual sum squares', note:'(ddl = n−2)',
+    formulas:[
+      {expr:`SCR = SCT − SCE`, inputs:['SCT','SCE']},
+      {expr:`SCR = Σ(${YI} − ${YH})² = Σe<sub>i</sub>²`, inputs:['ei']}
+    ] },
+
+  CMR: { groupe:'calc', label:'CMR', nom:'carré moyen de la régression', alias:'carre moyen regression mean square',
+    formulas:[ {expr:`CMR = SCE / 1 = SCE`, inputs:['SCE']} ] },
+
+  CME: { groupe:'calc', label:'CME', nom:'carré moyen résiduel = variance résiduelle estimée s²', alias:'carre moyen erreur residuelle s2 variance residuelle mean square error', note:'(ddl = n−2)',
+    formulas:[ {expr:`CME = SCR / (n−2)   [= s²]`, inputs:['SCR','n']} ] },
+
+  F: { groupe:'calc', label:'F', nom:'statistique de test F (test global de la régression, H0 : β1 = 0)', alias:'fisher statistique test f anova',
+    formulas:[
+      {expr:`F = CMR / CME`, inputs:['CMR','CME']},
+      {expr:`F = t(${B1})²`, inputs:['tb1']}
+    ] },
+
+  r: { groupe:'calc', label:'r', nom:'coefficient de corrélation linéaire de Pearson', alias:'correlation pearson',
+    formulas:[
+      {expr:`r = S<sub>xy</sub> / √(S<sub>xx</sub> · S<sub>yy</sub>)`, inputs:['Sxy','Sxx','Syy']},
+      {expr:`r = Cov(X,Y) / (√Var(X) · √Var(Y))`,                     inputs:['covXY','varX','varY']}
+    ] },
+
+  R2: { groupe:'calc', label:'R<sup>2</sup>', nom:'coefficient de détermination (part de variance expliquée)', alias:'r carre coefficient determination',
+    formulas:[
+      {expr:`R² = SCE / SCT`, inputs:['SCE','SCT']},
+      {expr:`R² = r²`, inputs:['r']}
+    ] },
+
+  SEb1: { groupe:'calc', label:`SE(${B1})`, nom:'erreur standard (écart-type estimé) de β̂1', alias:'erreur standard ecart type b1 standard error se beta1 seb1 chapeau hat',
+    formulas:[ {expr:`SE(${B1}) = √(CME / S<sub>xx</sub>)`, inputs:['CME','Sxx']} ] },
+
+  SEb0: { groupe:'calc', label:`SE(${B0})`, nom:'erreur standard (écart-type estimé) de β̂0', alias:'erreur standard ecart type b0 standard error se beta0 seb0 chapeau hat',
+    formulas:[ {expr:`SE(${B0}) = √( CME·(1/n + ${XB}²/S<sub>xx</sub>) )`, inputs:['CME','n','xbar','Sxx']} ] },
+
+  tb1: { groupe:'calc', label:`t(${B1})`, nom:'statistique de test t pour β1 (H0 : β1 = β1₀)', alias:'test t student beta1 tbeta1 tb1 chapeau hat',
+    formulas:[ {expr:`t(${B1}) = (${B1} − β1<sub>0</sub>) / SE(${B1})`, inputs:['beta1','beta10','SEb1']} ] },
+
+  tb0: { groupe:'calc', label:`t(${B0})`, nom:'statistique de test t pour β0 (H0 : β0 = β0₀)', alias:'test t student beta0 tbeta0 tb0 chapeau hat',
+    formulas:[ {expr:`t(${B0}) = (${B0} − β0<sub>0</sub>) / SE(${B0})`, inputs:['beta0','beta00','SEb0']} ] },
+
+  ICb1: { groupe:'calc', label:'IC<sub>95%</sub>(β1)', nom:'intervalle de confiance à 95% pour β1', alias:'intervalle confiance ic beta1 icbeta1 icb1',
+    formulas:[ {expr:`IC<sub>95%</sub>(β1) = ${B1} ± t<sub>(n−2;0.975)</sub>·SE(${B1})`, inputs:['beta1','tcrit','SEb1']} ] },
+
+  ICb0: { groupe:'calc', label:'IC<sub>95%</sub>(β0)', nom:'intervalle de confiance à 95% pour β0', alias:'intervalle confiance ic beta0 icbeta0 icb0',
+    formulas:[ {expr:`IC<sub>95%</sub>(β0) = ${B0} ± t<sub>(n−2;0.975)</sub>·SE(${B0})`, inputs:['beta0','tcrit','SEb0']} ] },
+
+  varX: { groupe:'calc', label:'Var(X)', nom:'variance de X (convention descriptive /n)', alias:'variance x var x varx vx',
+    formulas:[ {expr:`Var(X) = S<sub>xx</sub> / n`, inputs:['Sxx','n']} ] },
+
+  varY: { groupe:'calc', label:'Var(Y)', nom:'variance de Y (convention descriptive /n)', alias:'variance y var y vary vy',
+    formulas:[ {expr:`Var(Y) = S<sub>yy</sub> / n`, inputs:['Syy','n']} ] },
+
+  covXY: { groupe:'calc', label:'Cov(X,Y)', nom:'covariance de X et Y (convention descriptive /n)', alias:'covariance cov xy covariance xy covxy',
+    formulas:[ {expr:`Cov(X,Y) = S<sub>xy</sub> / n`, inputs:['Sxy','n']} ] }
+};
+
+/* =========================================================================
+   PREPARATION
+   ========================================================================= */
+
+function enleverBalises(html){
+  return html.replace(/<[^>]*>/g, '');
+}
+
+function normaliser(s){
+  return s
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[βΒ]/g, 'beta')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+const IDS_BRUTS = [];
+const NODES = [];
+for (const id in GRAPH) {
+  const noeud = GRAPH[id];
+  noeud.id = id;
+  noeud.plainLabel = enleverBalises(noeud.label);
+  noeud.search = normaliser(`${noeud.plainLabel} ${noeud.nom} ${noeud.alias||''}`);
+  noeud.searchMots = noeud.search.split(' ').filter(Boolean);
+  NODES.push(noeud);
+  if (noeud.groupe === 'brut') IDS_BRUTS.push(id);
+}
+const SET_BRUTS = new Set(IDS_BRUTS);
+
+/* =========================================================================
+   GLOSSAIRE / TOOLTIPS
+   ========================================================================= */
+
+function echapperRegex(s){
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+const TERMES_INLINE = NODES.filter(n => enleverBalises(n.label).length > 1)
+  .slice().sort((a, b) => b.label.length - a.label.length);
+const INDEX_PAR_LABEL = new Map(TERMES_INLINE.map(n => [n.label, n]));
+const REGEX_TERMES = TERMES_INLINE.length
+  ? new RegExp(TERMES_INLINE.map(n => echapperRegex(n.label)).join('|'), 'g')
+  : null;
+
+function enrichirExpr(expr){
+  if (!REGEX_TERMES) return expr;
+  return expr.replace(REGEX_TERMES, (trouve) => {
+    const noeud = INDEX_PAR_LABEL.get(trouve);
+    return `<span class="terme" data-id="${noeud.id}" tabindex="0">${trouve}</span>`;
+  });
+}
+
+/* =========================================================================
+   ALGORITHME : atteignabilité + construction HTML
+   ========================================================================= */
+
+function estAtteignable(id, connus, enCours){
+  if (connus.has(id)) return true;
+  if (enCours.has(id)) return false;
+  const noeud = GRAPH[id];
+  if (!noeud.formulas.length) return false;
+  const suite = new Set(enCours); suite.add(id);
+  return noeud.formulas.some(f => f.inputs.every(entree => estAtteignable(entree, connus, suite)));
+}
+
+function construireHtml(id, connus, enCours){
+  const noeud = GRAPH[id];
+  if (connus.has(id)) {
+    return `<div class="feuille connu"><span data-id="${noeud.id}" tabindex="0">${noeud.label}</span> <span class="badge">connu</span></div>`;
+  }
+  if (!noeud.formulas.length) {
+    return `<div class="feuille manquant"><span data-id="${noeud.id}" tabindex="0">${noeud.label}</span> <span class="badge">manquant</span></div>`;
+  }
+  if (enCours.has(id)) {
+    return `<div class="feuille cycle">${noeud.label} (chemin circulaire ignoré)</div>`;
+  }
+  const suite = new Set(enCours); suite.add(id);
+  const formulesValables = noeud.formulas.filter(
+    f => f.inputs.every(entree => estAtteignable(entree, connus, suite))
+  );
+  const noteTxt = noeud.note ? ` <span class="note">${noeud.note}</span>` : '';
+  let html = `<div class="noeud"><span class="nom-noeud" data-id="${noeud.id}" tabindex="0">${noeud.label}</span>${noteTxt}`;
+  formulesValables.forEach((f, idx) => {
+    const prefixe = formulesValables.length > 1 ? `Formule ${idx+1} : ` : '';
+    const sousHtml = f.inputs.map(entree => construireHtml(entree, connus, suite)).join('');
+    html += `<details class="formule" open>
+      <summary>${prefixe}${enrichirExpr(f.expr)}</summary>
+      <div class="entrees">${sousHtml}</div>
+    </details>`;
+  });
+  html += `</div>`;
+  return html;
+}
+
+/* =========================================================================
+   INTERFACE : zone A — recherche + autosuggestion + liste
+   ========================================================================= */
+
+let idChoisiA = null;
+let indexSurbrillance = -1;
+let indexAutosug = -1;
+const filtreA = document.getElementById('filtreA');
+const listeA = document.getElementById('listeA');
+const selectionActuelle = document.getElementById('selectionActuelle');
+const autosuggestion = document.getElementById('autosuggestion');
+
+function selectionnerA(id){
+  idChoisiA = id;
+  listeA.querySelectorAll('.option').forEach(div => {
+    const choisi = div.dataset.id === id;
+    div.classList.toggle('selectionne', choisi);
+    div.setAttribute('aria-selected', choisi ? 'true' : 'false');
+  });
+  const noeud = GRAPH[id];
+  selectionActuelle.innerHTML = noeud
+    ? `✅ Sélectionné : <strong>${noeud.label}</strong> — ${noeud.nom}`
+    : '';
+  masquerAutosuggestion();
+  afficherResultat();
+}
+
+function reconstruireListeA(texteFiltre){
+  const mots = normaliser(texteFiltre || '').split(' ').filter(Boolean);
+  const correspondances = NODES.filter(n => mots.every(mot =>
+    mot.length <= 2 ? n.searchMots.includes(mot) : n.search.includes(mot)
+  ));
+  listeA.innerHTML = '';
+  indexSurbrillance = -1;
+  if (correspondances.length === 0) {
+    listeA.innerHTML = '<div class="aucune-correspondance">(aucune correspondance)</div>';
+    idChoisiA = null;
+    selectionActuelle.innerHTML = '';
+    afficherResultat();
+    return;
+  }
+  correspondances.forEach(n => {
+    const div = document.createElement('div');
+    div.className = 'option';
+    div.setAttribute('role', 'option');
+    div.setAttribute('tabindex', '-1');
+    div.dataset.id = n.id;
+    div.innerHTML = `<span class="lbl">${n.label}</span><span class="nom">${n.nom}</span>`;
+    listeA.appendChild(div);
+  });
+  if (idChoisiA && correspondances.some(n => n.id === idChoisiA)) {
+    selectionnerA(idChoisiA);
+  } else {
+    selectionnerA(correspondances[0].id);
+  }
+}
+
+/* ---------- Autosuggestion ---------- */
+
+function afficherAutosuggestion(texte){
+  const mots = normaliser(texte || '').split(' ').filter(Boolean);
+  if (mots.length === 0) { masquerAutosuggestion(); return; }
+  const correspondances = NODES.filter(n => mots.every(mot =>
+    mot.length <= 2 ? n.searchMots.includes(mot) : n.search.includes(mot)
+  )).slice(0, 8);
+  autosuggestion.innerHTML = '';
+  indexAutosug = -1;
+  if (correspondances.length === 0) {
+    autosuggestion.innerHTML = '<div class="aucune-correspondance">(aucune correspondance)</div>';
+  } else {
+    correspondances.forEach(n => {
+      const div = document.createElement('div');
+      div.className = 'sug-item';
+      div.setAttribute('role', 'option');
+      div.dataset.id = n.id;
+      div.innerHTML = `<span class="lbl">${n.label}</span><span class="nom">${n.nom}</span>`;
+      autosuggestion.appendChild(div);
+    });
+  }
+  autosuggestion.classList.add('visible');
+}
+
+function masquerAutosuggestion(){
+  autosuggestion.classList.remove('visible');
+  indexAutosug = -1;
+}
+
+// Clic sur une suggestion
+autosuggestion.addEventListener('click', (e) => {
+  const item = e.target.closest('.sug-item');
+  if (item && item.dataset.id) {
+    selectionnerA(item.dataset.id);
+    filtreA.value = '';
+    reconstruireListeA('');
+  }
+});
+
+// Clavier dans le champ de recherche : flèches naviguent dans l'autosuggestion
+filtreA.addEventListener('keydown', (e) => {
+  const items = [...autosuggestion.querySelectorAll('.sug-item')];
+  if (!autosuggestion.classList.contains('visible') || items.length === 0) {
+    // Si l'autosuggestion n'est pas visible, on laisse la navigation clavier de la liste A
+    return;
+  }
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    indexAutosug = Math.min(indexAutosug + 1, items.length - 1);
+    items.forEach((o, i) => o.classList.toggle('survol', i === indexAutosug));
+    if (items[indexAutosug].scrollIntoView) items[indexAutosug].scrollIntoView({ block: 'nearest' });
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    indexAutosug = Math.max(indexAutosug - 1, 0);
+    items.forEach((o, i) => o.classList.toggle('survol', i === indexAutosug));
+    if (items[indexAutosug].scrollIntoView) items[indexAutosug].scrollIntoView({ block: 'nearest' });
+  } else if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    if (items[indexAutosug]) {
+      selectionnerA(items[indexAutosug].dataset.id);
+      filtreA.value = '';
+      reconstruireListeA('');
+    }
+  } else if (e.key === 'Escape') {
+    masquerAutosuggestion();
+  }
+});
+
+// À chaque frappe : mise à jour de l'autosuggestion + de la liste A
+filtreA.addEventListener('input', () => {
+  afficherAutosuggestion(filtreA.value);
+  reconstruireListeA(filtreA.value);
+});
+
+// Focus sur le champ : si le texte est non vide, on montre l'autosuggestion
+filtreA.addEventListener('focus', () => {
+  if (filtreA.value.trim()) afficherAutosuggestion(filtreA.value);
+});
+
+// Clic en dehors : masque l'autosuggestion
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('#conteneurFiltreA')) masquerAutosuggestion();
+});
+
+// Navigation clavier dans la liste A (quand le focus est sur la liste)
+listeA.addEventListener('click', (e) => {
+  const opt = e.target.closest('.option');
+  if (opt && opt.dataset.id) selectionnerA(opt.dataset.id);
+});
+
+listeA.addEventListener('keydown', (e) => {
+  const options = [...listeA.querySelectorAll('.option')];
+  if (!options.length) return;
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    indexSurbrillance = Math.min(indexSurbrillance + 1, options.length - 1);
+    options.forEach((o, i) => o.classList.toggle('survol-clavier', i === indexSurbrillance));
+    if (options[indexSurbrillance].scrollIntoView) options[indexSurbrillance].scrollIntoView({ block: 'nearest' });
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    indexSurbrillance = Math.max(indexSurbrillance - 1, 0);
+    options.forEach((o, i) => o.classList.toggle('survol-clavier', i === indexSurbrillance));
+    if (options[indexSurbrillance].scrollIntoView) options[indexSurbrillance].scrollIntoView({ block: 'nearest' });
+  } else if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    if (options[indexSurbrillance]) selectionnerA(options[indexSurbrillance].dataset.id);
+  }
+});
+
+/* =========================================================================
+   INTERFACE : zone B (checkboxes)
+   ========================================================================= */
+
+const casesBrutes = document.getElementById('casesBrutes');
+const casesCalculees = document.getElementById('casesCalculees');
+
+NODES.forEach(n => {
+  const conteneur = n.groupe === 'brut' ? casesBrutes : casesCalculees;
+  const lbl = document.createElement('label');
+  const cb = document.createElement('input');
+  cb.type = 'checkbox';
+  cb.dataset.id = n.id;
+  cb.addEventListener('change', afficherResultat);
+  lbl.appendChild(cb);
+  lbl.insertAdjacentHTML('beforeend', `<span>${n.label} <span class="note">(${n.nom})</span></span>`);
+  conteneur.appendChild(lbl);
+});
+
+document.getElementById('decocherTout').addEventListener('click', () => {
+  document.querySelectorAll('#zoneB input[type=checkbox]').forEach(cb => cb.checked = false);
+  afficherResultat();
+});
+
+/* =========================================================================
+   AFFICHAGE DU RESULTAT
+   ========================================================================= */
+
+function elementsCoches(){
+  return [...document.querySelectorAll('#zoneB input[type=checkbox]:checked')].map(cb => cb.dataset.id);
+}
+
+function afficherResultat(){
+  const zone = document.getElementById('resultat');
+  if (!idChoisiA) {
+    zone.innerHTML = `<div class="boite-info">Choisis une quantité à calculer (A) ci-dessus.</div>`;
+    return;
+  }
+  const noeudA = GRAPH[idChoisiA];
+  const coches = elementsCoches();
+  const bEstVide = coches.length === 0;
+  const connus = new Set(bEstVide ? IDS_BRUTS : coches);
+
+  let html = `<div class="entete">
+    <div class="nomQuestion" data-id="${noeudA.id}" tabindex="0">${noeudA.label}</div>
+    <div class="description">${noeudA.nom}</div>
+  </div>`;
+
+  if (connus.has(idChoisiA)) {
+    html += `<div class="boite-info">✅ ${noeudA.label} fait déjà partie des éléments disponibles : rien à calculer.</div>`;
+    zone.innerHTML = html;
+    return;
+  }
+
+  if (!noeudA.formulas.length) {
+    html += `<div class="boite-erreur">⚠ ${noeudA.label} est une donnée brute : 
+        elle n'est pas calculée à partir d'autre chose,
+      elle doit être fournie par l'énoncé ou cochée dans B.</div>`;
+    zone.innerHTML = html;
+    return;
+  }
+
+  const possible = estAtteignable(idChoisiA, connus, new Set());
+
+  if (possible) {
+    html += `<div class="boite-info">${bEstVide
+      ? 'Toutes les formules possibles pour obtenir cette quantité, jusqu\'aux données brutes :'
+      : 'Chemin(s) possible(s) pour obtenir cette quantité à partir des éléments cochés dans B :'}</div>`;
+    html += construireHtml(idChoisiA, connus, new Set());
+  } else {
+    html += `<div class="boite-avertissement">⚠ Aucun chemin complet ne permet d'obtenir ${noeudA.label}
+      uniquement à partir des éléments cochés dans B. Coche d'autres éléments, ou regarde les formules
+      générales ci-dessous (à partir des données brutes).</div>`;
+    const connusBrut = new Set(IDS_BRUTS);
+    html += construireHtml(idChoisiA, connusBrut, new Set());
+  }
+
+  zone.innerHTML = html;
+}
+
+/* =========================================================================
+   INFOBULLES (tooltips)
+   ========================================================================= */
+
+const infoBulle = document.createElement('div');
+infoBulle.id = 'infoBulle';
+document.body.appendChild(infoBulle);
+let masquageAutoBulle = null;
+
+function zoneAvecBulles(el){
+  return el.closest && (el.closest('#resultat') || el.closest('#listeGlossaire'));
+}
+
+function afficherBulle(cible){
+  const noeud = GRAPH[cible.dataset.id];
+  if (!noeud) return;
+  infoBulle.innerHTML = `<strong>${noeud.label}</strong> — ${noeud.nom}`;
+  infoBulle.style.display = 'block';
+  const rect = cible.getBoundingClientRect();
+  const largeurBulle = infoBulle.offsetWidth || 280;
+  infoBulle.style.left = Math.max(4, Math.min(rect.left, window.innerWidth - largeurBulle - 8)) + 'px';
+  infoBulle.style.top = (rect.bottom + 6) + 'px';
+}
+
+function masquerBulle(){
+  infoBulle.style.display = 'none';
+}
+
+document.addEventListener('mouseover', (e) => {
+  const cible = e.target.closest('[data-id]');
+  if (cible && zoneAvecBulles(cible)) afficherBulle(cible);
+});
+document.addEventListener('mouseout', (e) => {
+  const cible = e.target.closest('[data-id]');
+  if (cible && zoneAvecBulles(cible)) masquerBulle();
+});
+document.addEventListener('focus', (e) => {
+  const cible = e.target.closest && e.target.closest('[data-id]');
+  if (cible && zoneAvecBulles(cible)) afficherBulle(cible);
+}, true);
+document.addEventListener('blur', (e) => {
+  const cible = e.target.closest && e.target.closest('[data-id]');
+  if (cible && zoneAvecBulles(cible)) masquerBulle();
+}, true);
+document.addEventListener('click', (e) => {
+  const cible = e.target.closest('[data-id]');
+  if (cible && zoneAvecBulles(cible)) {
+    afficherBulle(cible);
+    clearTimeout(masquageAutoBulle);
+    masquageAutoBulle = setTimeout(masquerBulle, 4000);
+  } else if (!e.target.closest('#infoBulle')) {
+    masquerBulle();
+  }
+});
+
+/* =========================================================================
+   GLOSSAIRE
+   ========================================================================= */
+
+document.getElementById('listeGlossaire').innerHTML = NODES.map(n =>
+  `<div class="entree-glossaire"><span class="lbl" data-id="${n.id}" tabindex="0">${n.label}</span>${n.nom}</div>`
+).join('');
+
+/* =========================================================================
+   EXPORT EN IMAGE (PNG)
+   ========================================================================= */
+
+const boutonExport = document.getElementById('exporterImage');
+const statutExport = document.getElementById('statutExport');
+
+function declencherTelechargement(dataUrl, nomFichier){
+  const a = document.createElement('a');
+  a.href = dataUrl;
+  a.download = nomFichier;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+function exporterVanilla(zone){
+  return new Promise((resolve, reject) => {
+    const largeur = Math.max(zone.scrollWidth, 400) + 32;
+    const hauteur = Math.max(zone.scrollHeight, 200) + 32;
+    const feuilleStyle = document.querySelector('style').textContent;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${largeur}" height="${hauteur}">
+      <foreignObject width="100%" height="100%">
+        <div xmlns="http://www.w3.org/1999/xhtml" style="font-family:'Segoe UI',Roboto,Arial,sans-serif; color:#222; background:#ffffff; padding:16px;">
+          <style>${feuilleStyle}</style>
+          ${zone.outerHTML}
+        </div>
+      </foreignObject>
+    </svg>`;
+    const dataUrlSvg = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    const img = new Image();
+    const delaiSecurite = setTimeout(() => reject(new Error('délai dépassé pendant le chargement du SVG')), 4000);
+    img.onload = () => {
+      clearTimeout(delaiSecurite);
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = largeur;
+        canvas.height = hauteur;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) { reject(new Error('canvas 2D non disponible')); return; }
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, largeur, hauteur);
+        ctx.drawImage(img, 0, 0);
+        const png = canvas.toDataURL('image/png');
+        declencherTelechargement(png, 'resultat-rls.png');
+        resolve();
+      } catch (erreur) {
+        reject(erreur);
+      }
+    };
+    img.onerror = () => { clearTimeout(delaiSecurite); reject(new Error('le SVG du résultat n\'a pas pu être chargé comme image')); };
+    img.src = dataUrlSvg;
+  });
+}
+
+function exporterAvecHtml2Canvas(zone){
+  function lancer(){
+    window.html2canvas(zone, { backgroundColor: '#ffffff' }).then(canvas => {
+      declencherTelechargement(canvas.toDataURL('image/png'), 'resultat-rls.png');
+      statutExport.textContent = '';
+    }).catch(erreur => {
+      statutExport.textContent = '⚠ Échec de l\'export : ' + erreur.message;
+    });
+  }
+  if (window.html2canvas) { lancer(); return; }
+  statutExport.textContent = 'Export avancé en cours de chargement (nécessite une connexion internet)...';
+  const script = document.createElement('script');
+  script.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
+  script.onload = lancer;
+  script.onerror = () => {
+    statutExport.textContent = '⚠ Impossible de charger l\'outil d\'export (html2canvas) : vérifie ta connexion internet.';
+  };
+  document.head.appendChild(script);
+}
+
+boutonExport.addEventListener('click', () => {
+  const zone = document.getElementById('resultat');
+  if (!zone.innerHTML.trim()) {
+    statutExport.textContent = 'Choisis une quantité avant d\'exporter.';
+    return;
+  }
+  boutonExport.disabled = true;
+  statutExport.textContent = 'Génération de l\'image...';
+  exporterVanilla(zone)
+    .then(() => { statutExport.textContent = ''; })
+    .catch((erreur) => {
+      console.warn('Export vanilla (SVG/canvas) impossible, repli sur html2canvas :', erreur);
+      exporterAvecHtml2Canvas(zone);
+    })
+    .finally(() => { boutonExport.disabled = false; });
+});
+
+/* =========================================================================
+   INITIALISATION
+   ========================================================================= */
+reconstruireListeA('');
+</script>
+</body>
+</html>
+```
