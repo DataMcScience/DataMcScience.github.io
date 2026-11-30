@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Prévisions chronologiques : mode d’emploi</title>
+<style>
+:root{--bg:#fff;--fg:#1d2433;--mut:#5b6475;--card:#f4f6fb;--line:#d9deea;--blue:#002b7f;--red:#ce1126;--yel:#fcd116;--ylt:#fff6c2;--code:#10172b;--codefg:#e8ecf8;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:calc(60px + env(safe-area-inset-top,0px));scroll-behavior:smooth}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1420;--fg:#e6e9f2;--mut:#9aa3b8;--card:#171e30;--line:#2b3550;--blue:#8fb0ff;--ylt:#3a3412;--code:#080c16}}
+:root[data-theme="dark"]{--bg:#0f1420;--fg:#e6e9f2;--mut:#9aa3b8;--card:#171e30;--line:#2b3550;--blue:#8fb0ff;--ylt:#3a3412;--code:#080c16}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
+.bar{height:6px;background:linear-gradient(90deg var(--blue) 33%,var(--yel) 33% 66%,var(--red) 66%)}
+.bar{background:linear-gradient(90deg,#002b7f 33.3%,#fcd116 33.3% 66.6%,#ce1126 66.6%)}
+header{max-width:900px;margin:0 auto;padding:28px 20px 8px}
+h1{font-size:2rem;line-height:1.2;margin:.2em 0;color:var(--blue)}h2{font-size:1.45rem;color:var(--blue);margin:2.2em 0 .5em;padding-bottom:.25em;border-bottom:3px solid var(--red)}h3{font-size:1.1rem;margin:1.5em 0 .3em}
+.sub{color:var(--mut);margin:0}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:8px 12px;padding-top:calc(8px + env(safe-area-inset-top,0px))}
+nav div{max-width:900px;margin:auto;display:flex;gap:6px;overflow-x:auto;white-space:nowrap}
+nav a{color:var(--blue);text-decoration:none;font-size:.85rem;padding:4px 10px;border:1px solid var(--line);border-radius:99px}
+nav a:hover{background:var(--card)}
+main{max-width:900px;margin:0 auto;padding:0 20px 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin:14px 0}
+.tip{border-left:5px solid var(--yel);background:var(--ylt)}.warn{border-left:5px solid var(--red)}
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;counter-reset:s;margin:16px 0}
+.flow div{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--blue);border-radius:8px;padding:10px 12px;font-size:.92rem}
+.flow div:nth-child(even){border-top-color:var(--yel)}.flow div:last-child{border-top-color:var(--red)}
+.flow b{display:block;color:var(--blue)}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.92rem;margin:10px 0}
+th{background:var(--blue);color:#fff;text-align:left}th,td{padding:7px 10px;border:1px solid var(--line);vertical-align:top}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.88em;background:var(--card);padding:1px 5px;border-radius:4px}
+.f{display:block;text-align:center;font:italic 1.05rem Georgia,serif;margin:10px 0;padding:10px;background:var(--card);border-radius:8px;overflow-x:auto}
+pre{background:var(--code);color:var(--codefg);padding:14px;border-radius:8px;overflow-x:auto;font-size:.82rem;line-height:1.5;margin:0}pre code{background:none;padding:0}
+details{border:1px solid var(--line);border-radius:8px;margin:12px 0}summary{cursor:pointer;padding:10px 14px;font-weight:600;color:var(--blue)}
+details>div{padding:0 0 0}button.cp{float:right;margin:8px;font-size:.75rem;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:6px;padding:3px 9px;cursor:pointer}
+ul,ol{padding-left:1.3em}li{margin:.25em 0}
+.chk li{list-style:none;margin-left:-1.2em}.chk li::before{content:"☐ "}
+footer{max-width:900px;margin:auto;padding:0 20px 40px;color:var(--mut);font-size:.85rem}
+</style></head><body>
+<div class="bar"></div>
+<header><p class="sub">Cours-mémo · séries chronologiques · BUT Science des Données</p>
+<h1>Faire des prévisions chronologiques : mode d’emploi</h1>
+<p class="sub">Méthode complète, de la série brute à la prévision à 12 mois, illustrée par le chômage en Roumanie (2016-2026). Réutilisable pour toute série mensuelle.</p></header>
+<nav><div><a href="#vue">Vue d’ensemble</a><a href="#prep">0. Préparer</a><a href="#explo">1. Explorer</a><a href="#saison">2. Saisonnalité</a><a href="#tendance">3. Tendance</a><a href="#prevoir">4. Prévoir</a><a href="#valider">5. Valider</a><a href="#graph">Graphiques</a><a href="#pieges">Pièges</a><a href="#code">Code</a><a href="#check">Check-list</a></div></nav>
+<main>
+
+<h2 id="vue">Vue d’ensemble</h2>
+<p><b>Idée centrale : on ne peut prolonger que ce qui s’écrit en formule.</b> On décompose la série en une <i>tendance</i> (courbe f(t) qu’on sait prolonger), une <i>saisonnalité</i> (12 coefficients qui se répètent chaque année) et un <i>aléa</i> (le reste). La prévision recompose les deux premiers éléments.</p>
+<div class="flow"><div><b>0. Préparer</b>données, t, n° de mois</div><div><b>1. Explorer</b>phases, saisons ?, additif ou multiplicatif ?</div><div><b>2. Saisonnalité</b>MM 2×12 → S′ → CVS</div><div><b>3. Tendance</b>modèles, SR, choix</div><div><b>4. Prévoir</b>f(t) + S′, intervalle</div><div><b>5. Valider</b>repère naïf, test sur le passé</div></div>
+<span class="f">Y(t) = tendance f(t) + saison S(mois) + aléa ε(t)  &nbsp;(schéma additif)</span>
+<div class="card tip"><b>Vocabulaire.</b> <b>CVS</b> = corrigée des variations saisonnières. <b>SR</b> = somme des carrés des résidus (précision d’un modèle). <b>Résidu</b> = observé − modèle. <b>Horizon</b> = nombre de mois prévus.</div>
+
+<h2 id="prep">0. Préparer les données</h2>
+<ul><li>Une seule source de vérité : la colonne <code>y</code>, le reste en formules (jamais de valeurs collées).</li>
+<li>Temps <code>t = 1, 2, …, n</code> (même origine partout : t = 0 interdit pour ln t).</li>
+<li>N° de mois <code>k = ((t − 1) mod 12) + 1</code> si la série commence en janvier (sinon adapter).</li>
+<li>Choisir la période d’étude (ici depuis 2016) et vérifier : aucune valeur manquante, même unité, données brutes (non CVS) pour pouvoir estimer la saison.</li></ul>
+
+<h2 id="explo">1. Phase exploratoire</h2>
+<ol><li><b>Statistiques</b> : n, moyenne, écart-type, coefficient de variation, min/max et leurs dates, dernière valeur.</li>
+<li><b>Graphique de la série</b> + moyennes annuelles : repérer les <b>phases</b> (baisse, choc, plateau, remontée). C’est une lecture visuelle à justifier dans le texte.</li>
+<li><b>Saisonnalité ?</b> Retirer la moyenne de chaque année complète, puis comparer les 12 mois (tableau coloré, boîtes à moustaches, <b>ANOVA</b> ; Kruskal-Wallis si doute sur la normalité). p &lt; 0,05 ⇒ saison significative.</li>
+<li><b>Additif ou multiplicatif ?</b> Test de <b>Buys-Ballot</b> : régresser l’écart-type annuel sur la moyenne annuelle. Pente non significative (p &gt; 0,05) ⇒ <b>additif</b> ; pente significative ⇒ multiplicatif (on divise par S au lieu de soustraire).</li></ol>
+<div class="card"><b>Exemple Roumanie :</b> moyenne 5,84 %, 4 phases, ANOVA p = 0,022 (saison significative), Buys-Ballot p = 0,17 (additif).</div>
+
+<h2 id="saison">2. Saisonnalité et série CVS</h2>
+<h3>Moyenne mobile 2×12 (tendance-cycle)</h3>
+<span class="f">MM12(t) = [ ½·y(t−6) + y(t−5) + … + y(t+5) + ½·y(t+6) ] / 12</span>
+<p>13 termes, poids total = 1, <b>centrée sur t</b>. Définie pour t = 7 … n−6 (on perd 6 points à chaque bout).</p>
+<h3>Les quatre calculs</h3>
+<ol><li><b>Écart brut</b> : s(t) = y(t) − MM12(t).</li><li><b>Coefficient brut du mois k</b> : S<sub>k</sub> = moyenne des s(t) de tous les mois k.</li>
+<li><b>Recentrage</b> : S′<sub>k</sub> = S<sub>k</sub> − moyenne(S₁…S₁₂). Contrôle : ΣS′ = 0.</li><li><b>CVS</b> : CVS(t) = y(t) − S′<sub>k(t)</sub>.</li></ol>
+<div class="card warn"><b>Pièges vus dans ce projet.</b> Une MM dont la somme des poids ≠ 1 (14 termes /12), une fenêtre décalée d’un demi-mois, des coefficients S collés en valeurs : la CVS devient fausse (saison inversée). Toujours vérifier ΣS′ = 0 et que le signe de S′ est cohérent (chômage plus haut en hiver).</div>
+
+<h2 id="tendance">3. Tendance : comparer les modèles</h2>
+<p>On ajuste chaque modèle f(t) par moindres carrés <b>sur la CVS</b>, puis on mesure :</p>
+<span class="f">SR = Σ ( CVS(t) − f(t) )² &nbsp;&nbsp; ST = Σ ( CVS(t) − CVS̄ )² &nbsp;&nbsp; R² = 1 − SR/ST &nbsp;&nbsp; σ̂ = √( SR / (n − p) )</span>
+<p>Comme CVS = y − S′, SR est aussi l’erreur entre la série brute et le modèle recomposé f(t) + S′. <b>Plus SR est petite, meilleur est l’ajustement.</b></p>
+<div class="tw"><table><tr><th>Modèle</th><th>Équation</th><th>Comment l’ajuster</th><th>SR (Roumanie)</th></tr>
+<tr><td>Linéaire</td><td>a·t + b</td><td>PENTE / ORDONNEE.ORIGINE</td><td>61,3</td></tr>
+<tr><td>Logarithmique</td><td>a·ln t + b</td><td>régression sur ln t</td><td>50,0</td></tr>
+<tr><td>Exponentiel</td><td>exp(a·t + b)</td><td>régresser <b>ln(CVS)</b> sur t, puis exp ; SR dans l’unité d’origine</td><td>61,5</td></tr>
+<tr><td>Quadratique</td><td>a·t² + b·t + c</td><td>DROITEREG(CVS ; t:t²)</td><td><b>32,3 ✔</b></td></tr>
+<tr><td>Cubique</td><td>a·t³+b·t²+c·t+d</td><td>DROITEREG(CVS ; t:t³)</td><td>28,3 (écarté)</td></tr></table></div>
+<h3>Règle de sélection</h3>
+<ol><li>Retenir le plus petit SR <b>parmi les modèles à peu de paramètres (≤ 3)</b> : un polynôme de degré élevé finit toujours par gagner en SR (sur-ajustement) mais extrapole très mal.</li>
+<li>Vérifier que la courbe a une <b>forme plausible</b> sur la figure (un modèle quasi plat avec R² ≈ 0 n’explique rien).</li>
+<li>Ne pas mélanger : la moyenne mobile (pas d’équation) et le lissage exponentiel (prévision à un pas) ne se comparent pas à ces SR.</li></ol>
+<div class="card warn"><b>Piège classique.</b> Un « quadratique » écrit a·t² + b <i>sans terme en t</i> est presque plat : ici il avait SR = 61,9 au lieu de 32,3 et faisait choisir à tort le logarithmique.</div>
+
+<h2 id="prevoir">4. Prévoir</h2>
+<span class="f">ŷ(t) = f(t) + S′<sub>k(t)</sub> &nbsp; pour t = n+1 … n+h</span>
+<p><b>Exemple (octobre 2026, t = 130).</b> f(130) = 3,82·10⁻⁴·130² − 0,0518·130 + 7,064 = 6,79 ; S′<sub>oct</sub> = −0,016 ; donc ŷ = 6,77 %.</p>
+<h3>Intervalle à 95 %</h3>
+<ol><li>σ̂ = √(SR/(n−p)) : écart-type des résidus (ici √(32,3/126) = 0,51 pt).</li><li>Si les erreurs sont ≈ normales, 95 % tombent à moins de 1,96 σ̂ de la courbe.</li><li><b>Intervalle = ŷ ± 1,96·σ̂</b> (ici ± 0,99 pt).</li></ol>
+<p>C’est une approximation : elle suppose des erreurs indépendantes d’un mois à l’autre et ignore l’incertitude sur les coefficients. Elle est donc <b>trop étroite</b>, surtout à horizon long. Le dire dans le rapport.</p>
+<h3>Le repère naïf</h3>
+<p>Prévision la plus simple : <b>dernier niveau CVS + saisonnalité</b> (tendance supposée constante). Elle sert de point de comparaison : un modèle élaboré doit faire mieux qu’« on ne change rien ».</p>
+
+<h2 id="valider">5. Valider : une SR faible ne suffit pas</h2>
+<p>SR mesure l’ajustement <b>dans le passé</b>, pas la qualité de la prévision.</p>
+<ol><li><b>Test sur le passé (backtest)</b> : choisir une date d’origine, ré-estimer S′ et f(t) avec les seules données jusque-là, prévoir h mois, comparer aux valeurs réelles : <code>RMSE = √(moyenne((prévu − observé)²))</code>. Répéter sur plusieurs origines et pour tous les modèles, repère naïf compris.</li>
+<li><b>Regarder les résidus</b> (observé − modèle) : s’ils gardent le même signe pendant des mois (autocorrélation), le modèle rate une structure et l’intervalle est trop optimiste.</li>
+<li><b>Comparer le 1er mois prévu au dernier observé</b> : un grand saut signale que la courbe globale ne « repart » pas du dernier point.</li></ol>
+<div class="card tip"><b>Lecture honnête.</b> Si le modèle n’est bon que sur certaines périodes, présenter la prévision comme un <b>scénario</b> (ici « scénario haut ») à côté du repère naïf, et conseiller de ré-estimer chaque mois.</div>
+
+<h2 id="graph">Graphiques : zones de couleur, lignes, bandes</h2>
+<ul><li><b>Zones de couleur (phases, événements)</b> : rectangle vertical derrière la courbe, entre deux dates choisies à la lecture du graphique. Python : <code>ax.axvspan(début, fin, color="#DCE4F5", alpha=.8)</code>. Excel : colonne qui vaut le maximum de l’axe sur la phase (vide ailleurs), en histogramme avec largeur d’intervalle 0 %.</li>
+<li><b>Lignes de moyennes annuelles</b> : un segment par année à la hauteur de la moyenne. Python : <code>ax.hlines(moy, "2016-01-01", "2016-12-31")</code> dans une boucle. Excel : colonne <code>=MOYENNE.SI(années ; année ; taux)</code> tracée en courbe (paliers).</li>
+<li><b>Bande d’intervalle</b> : <code>ax.fill_between(dates, bas, haut, alpha=.4)</code>. <b>Charte</b> : 2-3 couleurs cohérentes (ici drapeau : bleu #002B7F, jaune #FCD116, rouge #CE1126), le jaune en aplat plutôt qu’en trait fin.</li></ul>
+
+<h2 id="pieges">Erreurs fréquentes (retour d’expérience)</h2>
+<div class="tw"><table><tr><th>Erreur</th><th>Effet</th><th>Réflexe</th></tr>
+<tr><td>Coefficients saisonniers collés en valeurs</td><td>CVS fausse sans alerte</td><td>tout en formules ; ΣS′ = 0</td></tr>
+<tr><td>Moyenne mobile non centrée / poids ≠ 1</td><td>niveau biaisé de ~8 %</td><td>tester sur une ligne à la main</td></tr>
+<tr><td>Exponentiel sans passer par ln, ou formule constante</td><td>SR énorme</td><td>tracer le modèle sur la série</td></tr>
+<tr><td>Quadratique sans terme en t</td><td>mauvais choix de tendance</td><td>forme complète at²+bt+c</td></tr>
+<tr><td>Sommes incluant des lignes vides</td><td>SR gonflée</td><td>bornes exactes (t = 1…n)</td></tr>
+<tr><td>Origines de t différentes</td><td>équations incomparables</td><td>t = 1 au 1er mois partout</td></tr>
+<tr><td>Prévision jamais confrontée au passé</td><td>fausse confiance</td><td>backtest + repère naïf</td></tr></table></div>
+
+<h2 id="code">Mémo Excel et code Python</h2>
+<h3>Excel (noms français)</h3>
+<ul><li>MM12 (ligne t, données en C) : <code>=(0,5*C[t-6]+SOMME(C[t-5]:C[t+5])+0,5*C[t+6])/12</code></li>
+<li>Coefficient brut : <code>=MOYENNE.SI(mois_n° ; k ; s)</code> ; recentré : <code>=K3-MOYENNE(K$3:K$14)</code></li>
+<li>Paramètres : <code>=PENTE(CVS;t)</code>, <code>=ORDONNEE.ORIGINE(CVS;t)</code>, <code>=INDEX(DROITEREG(CVS;t:t²);1;k)</code></li>
+<li>SR : colonne <code>=(CVS-f)^2</code> puis <code>=SOMME(…)</code> ; rang : <code>=RANG(SR;plage;1)</code></li></ul>
+<h3>Python (série mensuelle commençant en janvier)</h3>
+<details open><summary>Pipeline complet : saison, CVS, modèles, prévision, backtest</summary><div><button class="cp" data-t="py">Copier</button>
+<pre id="py"><code>import numpy as np
+
+def saison(y):
+    """Coefficients saisonniers additifs S' (12 valeurs, somme nulle)."""
+    n = len(y); mm = np.full(n, np.nan)
+    for i in range(6, n - 6):
+        mm[i] = (0.5*y[i-6] + y[i-5:i+6].sum() + 0.5*y[i+6]) / 12
+    s = y - mm; mois = np.arange(n) % 12
+    S = np.array([np.nanmean(s[mois == k]) for k in range(12)])
+    return S - S.mean()
+
+def X(modele, t):
+    t = np.asarray(t, float); u = np.ones_like(t)
+    return {"lin": np.c_[t, u], "log": np.c_[np.log(t), u], "exp": np.c_[t, u],
+            "quad": np.c_[t**2, t, u], "cub": np.c_[t**3, t**2, t, u]}[modele]
+
+def ajuste(modele, z, t):
+    cible = np.log(z) if modele == "exp" else z
+    return np.linalg.lstsq(X(modele, t), cible, rcond=None)[0]
+
+def f(modele, b, t):
+    p = X(modele, t) @ b
+    return np.exp(p) if modele == "exp" else p
+
+def analyse(y, h=12, choix="quad"):
+    n = len(y); t = np.arange(1, n + 1)
+    Sp = saison(y); cvs = y - Sp[np.arange(n) % 12]
+    ST = ((cvs - cvs.mean())**2).sum(); res = {}
+    for m in ["lin", "log", "exp", "quad", "cub"]:
+        b = ajuste(m, cvs, t); sr = ((cvs - f(m, b, t))**2).sum()
+        res[m] = dict(b=b, SR=sr, R2=1 - sr/ST)
+    b = res[choix]["b"]; sigma = np.sqrt(res[choix]["SR"] / (n - len(b)))
+    tf = np.arange(n + 1, n + h + 1)
+    prev = f(choix, b, tf) + Sp[(np.arange(n, n + h)) % 12]
+    naif = cvs[-1] + Sp[(np.arange(n, n + h)) % 12]
+    return res, prev, prev - 1.96*sigma, prev + 1.96*sigma, naif
+
+def backtest(y, origine, h=12, modeles=("lin","log","exp","quad","cub")):
+    """RMSE hors échantillon : on n'utilise que y[:origine]."""
+    reel = y[origine:origine + h]; out = {}
+    for m in modeles:
+        _, prev, *_ = analyse(y[:origine], h, m); out[m] = np.sqrt(np.mean((prev - reel)**2))
+    _, _, _, _, naif = analyse(y[:origine], h); out["naif"] = np.sqrt(np.mean((naif - reel)**2))
+    return out
+
+# y = np.array([...])   # vos données mensuelles
+# res, prev, bas, haut, naif = analyse(y)
+# print({m: round(v["SR"], 1) for m, v in res.items()}); print(backtest(y, len(y) - 12))</code></pre></div></details>
+
+<h2 id="check">Check-list d’un projet de prévision</h2>
+<ul class="chk"><li>Données propres, t = 1 au premier mois, n° de mois cohérent</li><li>Statistiques, phases, graphique de la série</li><li>Saison testée (ANOVA) ; additif/multiplicatif testé (Buys-Ballot)</li><li>MM 2×12 centrée ; ΣS′ = 0 ; signes de S′ plausibles</li><li>CVS calculée ; tous les modèles ajustés sur la même série et les mêmes n points</li><li>Tableau SR/R² ; modèle choisi avec règle explicite (≤ 3 paramètres, forme plausible)</li><li>Prévision = f(t) + S′ ; intervalle ± 1,96 σ̂ expliqué et ses limites dites</li><li>Repère naïf et backtest ; 1er mois prévu comparé au dernier observé</li><li>Conclusion : choix justifiés, prévision présentée comme scénario, recommandation de ré-estimation</li><li>Pour aller plus loin : Holt-Winters, ARIMA saisonnier, variables explicatives</li></ul>
+</main>
+<footer>Mémo réalisé à partir du projet « Chômage en Roumanie » (OCDE, 2016-2026). Exemples chiffrés : SR quadratique 32,3 ; prévision oct. 2026 → sept. 2027 : 6,8 % → 7,3 %.</footer>
+<script>
+document.querySelectorAll("button.cp").forEach(function(b){b.addEventListener("click",function(){try{navigator.clipboard.writeText(document.getElementById(b.dataset.t).innerText);b.textContent="Copié ✓"}catch(e){b.textContent="Sélectionnez le code"}})});
+</script>
+</body></html>
