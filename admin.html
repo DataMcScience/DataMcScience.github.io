@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calendrier de l’Avent — Espace hôte</title><link rel="stylesheet" href="style.css"></head>
+<body><main id="app"></main><div id="toast"></div>
+<script src="common.js"></script>
+<script>
+// Espace hôte : tout se passe dans ton navigateur. Rien n'est envoyé nulle part :
+// tu télécharges calendrier.json, puis tu le mets sur GitHub pour que tes invités le voient.
+const KEY = 'avent_admin';
+let st; try { st = JSON.parse(localStorage.getItem(KEY)); } catch {}
+if (!st || !Array.isArray(st.cards) || st.cards.length !== 24) st = { name: 'Mon calendrier de l’Avent', bg: 'sapin', cards: Array(24).fill(null) };
+const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { toast('Brouillon non gardé (stockage plein) : télécharge ton fichier !'); } };
+const app = $('#app');
+
+function render() {
+  const need = Math.min(24, Math.max(1, today() + 1));
+  const name = el('input', { value: st.name, oninput: () => { st.name = name.value; persist(); } });
+  const bgs = el('div', { className: 'bgs' });
+  const drawBg = () => bgs.replaceChildren(...Object.keys(BG).map(k => el('label', { className: k === st.bg ? 'sel' : '', style: 'background:' + bgCss(k), onclick: () => { st.bg = k; persist(); drawBg(); } }, BG[k][0])));
+  drawBg();
+  const editor = el('div');
+  const days = el('div', { className: 'days' }, ...st.cards.map((c, i) => el('button', { className: filled(c) ? 'ok' : '', textContent: (i + 1) + (filled(c) ? ' ✓' : ''), onclick: () => edit(i + 1, editor) })));
+  const er = el('div', { className: 'err' });
+  const imp = el('input', { type: 'file', accept: '.json,application/json', onchange: async () => {
+    try { const j = JSON.parse(await imp.files[0].text()); if (!Array.isArray(j.cards) || j.cards.length !== 24) throw 0; st = j; persist(); render(); toast('Calendrier importé'); }
+    catch { er.textContent = 'Fichier invalide.'; } } });
+  const dl = () => {
+    const missing = []; for (let i = 0; i < need; i++) if (!filled(st.cards[i])) missing.push(i + 1);
+    if (missing.length) { er.textContent = 'Avant de publier, il manque les cartes : ' + missing.join(', ') + ' (jusqu’au jour actuel + 1).'; return; }
+    er.textContent = '';
+    el('a', { href: URL.createObjectURL(new Blob([JSON.stringify(st)], { type: 'application/json' })), download: 'calendrier.json' }).click();
+  };
+  app.replaceChildren(el('h1', { textContent: '🎄 Espace hôte' }),
+    el('div', { className: 'card' }, el('h2', { textContent: 'Calendrier' }), name, bgs),
+    el('div', { className: 'card' }, el('h2', { textContent: 'Les 24 cartes' }), days, editor),
+    el('div', { className: 'card' }, el('h2', { textContent: 'Publier' }),
+      el('p', { textContent: `Remplis au minimum les cartes 1 à ${need}, puis télécharge le fichier et remplace calendrier.json sur GitHub. À refaire chaque fois que tu modifies une carte.` }),
+      el('button', { textContent: 'Télécharger calendrier.json', onclick: dl }), er,
+      el('p', { textContent: 'Pour reprendre l’édition depuis un autre appareil, importe ton calendrier.json :' }), imp));
+}
+
+function edit(n, box) {
+  const c = st.cards[n - 1] || { type: 'text', message: '', url: '', photo: '' };
+  let photo = c.photo || '';
+  const type = el('select', {}, ...[['text', 'Juste un texte'], ['video', 'Une vidéo (URL)'], ['photo', 'Une photo']].map(([v, t]) => el('option', { value: v, textContent: t, selected: v === c.type })));
+  const url = el('input', { placeholder: 'https://www.youtube.com/watch?v=…', value: c.url || '' });
+  const file = el('input', { type: 'file', accept: 'image/*' }), ph = el('p', { textContent: photo ? 'Photo déjà enregistrée (choisis un fichier pour la remplacer).' : '' });
+  const msg = el('textarea', { rows: 4, placeholder: 'Message', value: c.message || '' }), er = el('div', { className: 'err' });
+  file.onchange = async () => { photo = await shrink(file.files[0]); ph.textContent = 'Photo prête.'; };
+  const uw = el('div', {}, url), fw = el('div', {}, file, ph);
+  const sync = () => { uw.style.display = type.value === 'video' ? '' : 'none'; fw.style.display = type.value === 'photo' ? '' : 'none'; };
+  type.onchange = sync; sync();
+  box.replaceChildren(el('h2', { textContent: 'Jour ' + n }), type, uw, fw, msg, er,
+    el('button', { textContent: 'Enregistrer', onclick: () => {
+      const t = type.value, u = url.value.trim(), m = msg.value;
+      if (t === 'video' && !/^https:\/\//.test(u)) return er.textContent = 'L’URL de la vidéo doit commencer par https://';
+      if (t === 'photo' && !photo) return er.textContent = 'Choisis une photo à téléverser.';
+      if (t === 'text' && !m.trim()) return er.textContent = 'Écris un message.';
+      st.cards[n - 1] = { type: t, message: m.slice(0, 2000), url: t === 'video' ? u : '', photo: t === 'photo' ? photo : '' };
+      persist(); render(); toast('Carte ' + n + ' enregistrée');
+    } }));
+  box.scrollIntoView({ behavior: 'smooth' });
+}
+render();
+</script></body></html>

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calendrier de l’Avent</title><link rel="stylesheet" href="style.css"></head>
+<body><main id="app"></main><div id="toast"></div>
+<script src="common.js"></script>
+<script>
+// Messages affichés quand on clique une carte trop tôt (à compléter à volonté !)
+const MSGS = [
+  'Ho ho ho, c’est un peu tôt ! 🎅',
+  'Pas trop vite, on dirait une tornade ! 🦌',
+  'Doucement ! Même Rudolphe n’a pas encore allumé son nez. 🦌',
+  'Tonnerre a entendu : il t’a mis un petit coup de sabot sur la case. 🦌',
+  'Cupidon dit que la patience, c’est aussi une preuve d’amour. 💘🦌',
+  'Éclair aurait pu y aller plus vite, mais le Père Noël a dit non. ⚡🦌',
+  'Comète m’a prévenu : quelqu’un tente d’ouvrir une case en avance… 🌠🦌',
+  'Danseur et Furie font la fête, mais la case, elle, reste fermée. 💃🦌',
+  'Fringant te trouve très impatient(e). Lui, il a une excuse : il est fringant. 🦌',
+  'Le Père Noël a mis un cadenas. Et il a gardé la clé. 🔒🎅',
+  'Les lutins ne sont pas encore passés, repasse plus tard ! 🧝',
+  'Tu veux regarder les cadeaux avant Noël ? Je dirai rien… mais la case ne s’ouvrira pas. 🎁',
+  'Encore un peu de chocolat chaud et ce sera le bon jour. ☕',
+  'Chaque chose en son temps, comme la bûche après la dinde. 🪵'
+];
+const NOPE = [
+  { transform: 'translateX(0) rotate(0)' },
+  { transform: 'translateX(-12px) rotate(-8deg)', offset: .2 },
+  { transform: 'translateX(12px) rotate(8deg)', offset: .4 },
+  { transform: 'translateX(-9px) rotate(-5deg)', offset: .6 },
+  { transform: 'translateX(9px) rotate(5deg)', offset: .8 },
+  { transform: 'translateX(0) rotate(0)' }
+];
+function nope(btn) {
+  const b = el('div', { className: 'bubble', textContent: MSGS[Math.floor(Math.random() * MSGS.length)] });
+  document.body.append(b);
+  const r = btn.getBoundingClientRect(), w = b.offsetWidth, h = b.offsetHeight;
+  b.style.left = Math.min(Math.max(r.left + r.width / 2 - w / 2, 8), innerWidth - w - 8) + 'px';
+  b.style.top = Math.max(r.top - h - 8, 8) + 'px';
+  // la carte s'agite 1 s ; le message disparaît juste après (0,7 s pour avoir le temps de le lire)
+  btn.animate(NOPE, { duration: 1000 }).onfinish = () => setTimeout(() => b.remove(), 700);
+}
+
+(async () => {
+  const app = $('#app');
+  let c;
+  try { const r = await fetch('calendrier.json?' + Date.now()); if (!r.ok) throw 0; c = await r.json(); }
+  catch { app.replaceChildren(el('h1', { textContent: 'Le calendrier n’est pas encore publié 🎄' })); return; }
+  document.body.style.background = bgCss(c.bg);
+  document.body.style.backgroundAttachment = 'fixed';
+  const T = today(), key = 'avent_opened';
+  let opened = 0;
+  try { opened = +localStorage.getItem(key) || 0; } catch {}
+  const grid = el('div', { className: 'doors' });
+  const draw = () => grid.replaceChildren(...Array.from({ length: 24 }, (_, i) => { const n = i + 1;
+    return el('button', { className: 'door' + (n <= opened ? ' done' : n === opened + 1 && n <= T ? ' next' : ''), textContent: n, onclick: e => open(n, e.currentTarget) }); }));
+  function open(n, btn) {
+    if (n > T) return nope(btn);
+    if (n > opened + 1) return toast('Ouvre d’abord la case ' + (opened + 1) + ' !');
+    const d = c.cards[n - 1];
+    if (!filled(d)) return toast('Cette case n’est pas encore prête, reviens un peu plus tard !');
+    if (n === opened + 1) { opened = n; try { localStorage.setItem(key, n); } catch {} draw(); }
+    const m = el('div', { className: 'modal', onclick: e => { if (e.target === m) m.remove(); } });
+    const box = el('div', {}, el('h2', { textContent: 'Jour ' + n }));
+    if (d.message) box.append(el('p', { textContent: d.message }));
+    if (d.type === 'video' && /^https:\/\//.test(d.url)) box.append(el('iframe', { src: embed(d.url), allow: 'autoplay; encrypted-media; fullscreen; picture-in-picture', allowFullscreen: true }));
+    if (d.type === 'photo' && /^data:image\//.test(d.photo)) box.append(el('img', { src: d.photo }));
+    box.append(el('button', { textContent: 'Fermer', onclick: () => m.remove() }));
+    m.append(box); document.body.append(m);
+  }
+  draw();
+  app.replaceChildren(el('h1', { textContent: c.name }), grid);
+})();
+</script></body></html>
