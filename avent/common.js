@@ -6,7 +6,8 @@ const BG = {
   sapin: ['Sapin et cadeaux', 'linear-gradient(#0b3d2e,#7a1f1f)'],
   laponie: ['Laponie sous la neige', 'linear-gradient(#cfe3f1,#5f86a8)'],
   montagne: ['Montagne et fondue', 'linear-gradient(#5b4636,#c98f3b)'],
-  aurore: ['Nuit et aurore boréale', 'linear-gradient(#050a24,#0f6b5a)']
+  aurore: ['Nuit et aurore boréale', 'linear-gradient(#050a24,#0f6b5a)'],
+  renne:['Renne & neige', 'linear-gradient(#0b3d2e,#7a1f1f)']
 };
 const bgCss = k => `url(fonds/${k}.jpg) center/cover, ${(BG[k] || BG.sapin)[1]}`;
 const filled = c => !!c && !!((c.type === 'text' && c.message) || (c.type === 'video' && c.url) || (c.type === 'photo' && c.photo));
