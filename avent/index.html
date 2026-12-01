@@ -35,8 +35,8 @@ function nope(btn) {
   const r = btn.getBoundingClientRect(), w = b.offsetWidth, h = b.offsetHeight;
   b.style.left = Math.min(Math.max(r.left + r.width / 2 - w / 2, 8), innerWidth - w - 8) + 'px';
   b.style.top = Math.max(r.top - h - 8, 8) + 'px';
-  // la carte s'agite 1 s ; le message disparaît juste après (0,7 s pour avoir le temps de le lire)
-  btn.animate(NOPE, { duration: 1000 }).onfinish = () => setTimeout(() => b.remove(), 3000);
+  // la carte s'agite 1 s ; le message disparaît juste après (4 s pour avoir le temps de le lire)
+  btn.animate(NOPE, { duration: 1000 }).onfinish = () => setTimeout(() => b.remove(), 4000);
 }
 
 (async () => {
