@@ -1,8 +1,71 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Calendrier de l’Avent — Espace hôte</title><link rel="stylesheet" href="style.css"></head>
+<title>Calendrier de l’Avent — Espace hôte</title><style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Georgia,serif;background:#1d2b3a;color:#fff;min-height:100vh}
+main{max-width:780px;margin:auto;padding:16px}
+h1,h2{text-align:center;text-shadow:0 2px 6px #0008}
+.card{background:#fff;color:#222;border-radius:12px;padding:16px;margin:12px 0}
+.card h2{text-shadow:none;text-align:left;margin-top:0}
+input,select,textarea{font:inherit;padding:8px;border-radius:8px;border:1px solid #bbb;width:100%;margin:4px 0}
+button{font:inherit;background:#b3202a;color:#fff;border:0;border-radius:8px;cursor:pointer;padding:8px 16px;margin:4px 4px 4px 0}
+button.sec{background:#555}
+.days{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px}
+.days button{background:#eee;color:#222;width:100%;margin:0}.days .ok{background:#2e8b57;color:#fff}
+.bgs{display:flex;gap:8px;flex-wrap:wrap}
+.bgs label{flex:1;min-width:130px;height:72px;border-radius:8px;color:#fff;display:flex;align-items:flex-end;padding:6px;cursor:pointer;font-size:.8em;border:3px solid transparent;text-shadow:0 1px 4px #000}
+.bgs label.sel{border-color:#ffd54a}
+.err{color:#b3202a}
+.doors{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16px}
+.door{aspect-ratio:1;font-size:1.8em;border-radius:10px;border:2px solid #fff8;background:#b3202acc;color:#fff;cursor:pointer;margin:0;width:100%}
+.door.done{background:#0006}.door.next{box-shadow:0 0 14px 4px #ffd54a}
+.modal{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;padding:12px;z-index:9}
+.modal>div{background:#fff;color:#222;border-radius:14px;padding:18px;max-width:640px;width:100%;max-height:92vh;overflow:auto;text-align:center}
+.modal h2{text-align:center;text-shadow:none}
+.modal img,.modal iframe{width:100%;border:0;border-radius:8px;margin-top:10px}.modal iframe{aspect-ratio:16/9}
+.modal p{white-space:pre-wrap;font-size:1.1em}
+.bubble{position:fixed;width:max-content;max-width:220px;background:#fff;color:#222;padding:8px 12px;border-radius:12px;z-index:11;box-shadow:0 4px 12px #0006;font-size:.95em;text-align:center}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#000c;padding:10px 18px;border-radius:20px;display:none;z-index:10}
+</style></head>
 <body><main id="app"></main><div id="toast"></div>
-<script src="common.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const el = (t, p = {}, ...k) => { const e = document.createElement(t); Object.assign(e, p); k.flat().forEach(c => e.append(c)); return e; };
+const toast = t => { const x = $('#toast'); x.textContent = t; x.style.display = 'block'; setTimeout(() => x.style.display = 'none', 2500); };
+// Fonds : déposer sapin.jpg, laponie.jpg, montagne.jpg, aurore.jpg dans le dossier fonds/ (sinon dégradé de secours)
+const BG = {
+  sapin: ['Sapin et cadeaux', 'linear-gradient(#0b3d2e,#7a1f1f)'],
+  laponie: ['Laponie sous la neige', 'linear-gradient(#cfe3f1,#5f86a8)'],
+  montagne: ['Montagne et fondue', 'linear-gradient(#5b4636,#c98f3b)'],
+  aurore: ['Nuit et aurore boréale', 'linear-gradient(#050a24,#0f6b5a)']
+};
+const bgCss = k => `url(fonds/${k}.jpg) center/cover, ${(BG[k] || BG.sapin)[1]}`;
+const filled = c => !!c && !!((c.type === 'text' && c.message) || (c.type === 'video' && c.url) || (c.type === 'photo' && c.photo));
+// Dernière case ouvrable : décembre = jour du mois, janvier = tout, autres mois = rien.
+// Aperçu : ajouter ?jour=5 à l'adresse pour simuler le 5 décembre.
+const today = () => {
+  const q = +new URLSearchParams(location.search).get('jour');
+  if (q >= 1 && q <= 24) return q;
+  const d = new Date(), m = d.getMonth();
+  return m === 11 ? Math.min(24, d.getDate()) : m === 0 ? 24 : 0;
+};
+const shrink = f => new Promise(ok => {
+  const i = new Image();
+  i.onload = () => { const k = Math.min(1, 1000 / Math.max(i.width, i.height)), c = el('canvas'); c.width = i.width * k; c.height = i.height * k; c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', .7)); };
+  i.onerror = () => ok(null);
+  i.src = URL.createObjectURL(f);
+});
+function embed(u) {
+  try {
+    const x = new URL(u); let id;
+    if (x.hostname.includes('youtu.be')) id = x.pathname.slice(1);
+    else if (x.hostname.includes('youtube.com')) id = x.searchParams.get('v') || (x.pathname.match(/\/(embed|shorts)\/([^/?]+)/) || [])[2];
+    if (id) return 'https://www.youtube.com/embed/' + id + '?autoplay=1';
+    if (x.hostname.includes('vimeo.com')) { const m = x.pathname.match(/(\d+)/); if (m) return 'https://player.vimeo.com/video/' + m[1] + '?autoplay=1'; }
+    return u;
+  } catch { return u; }
+}
+</script>
 <script>
 // Espace hôte : tout se passe dans ton navigateur. Rien n'est envoyé nulle part :
 // tu télécharges calendrier.json, puis tu le mets sur GitHub pour que tes invités le voient.
@@ -30,13 +93,23 @@ function render() {
     er.textContent = '';
     el('a', { href: URL.createObjectURL(new Blob([JSON.stringify(st)], { type: 'application/json' })), download: 'calendrier.json' }).click();
   };
+  const f = (p, k, ty) => { const i = el('input', { type: ty || 'text', placeholder: p, value: sync[k] || '', oninput: () => { sync[k] = i.value.trim(); saveSync(); } }); return i; };
+  const go = el('button', { textContent: '🔄 Actualiser depuis AdventMyFriend', onclick: async () => {
+    go.disabled = true; logText = ''; log('Début…');
+    try { await actualiser(); log('✓ Terminé : le site sera à jour dans une minute environ.'); } catch (e) { log('✗ ' + e.message); }
+    go.disabled = false; } });
+  const syncCard = el('div', { className: 'card' }, el('h2', { textContent: 'Synchroniser avec AdventMyFriend' }),
+    el('p', { textContent: 'Récupère les cartes déjà ouvertes sur l’autre site et publie calendrier.json directement sur GitHub.' }),
+    f('Dépôt GitHub (ex. tonpseudo/avent)', 'repo'), f('Jeton GitHub (limité à ce dépôt)', 'token', 'password'), f('Identifiant du calendrier AdventMyFriend', 'src'),
+    go, el('pre', { id: 'synclog', textContent: logText, style: 'white-space:pre-wrap;font-size:.85em' }));
   app.replaceChildren(el('h1', { textContent: '🎄 Espace hôte' }),
     el('div', { className: 'card' }, el('h2', { textContent: 'Calendrier' }), name, bgs),
     el('div', { className: 'card' }, el('h2', { textContent: 'Les 24 cartes' }), days, editor),
     el('div', { className: 'card' }, el('h2', { textContent: 'Publier' }),
       el('p', { textContent: `Remplis au minimum les cartes 1 à ${need}, puis télécharge le fichier et remplace calendrier.json sur GitHub. À refaire chaque fois que tu modifies une carte.` }),
       el('button', { textContent: 'Télécharger calendrier.json', onclick: dl }), er,
-      el('p', { textContent: 'Pour reprendre l’édition depuis un autre appareil, importe ton calendrier.json :' }), imp));
+      el('p', { textContent: 'Pour reprendre l’édition depuis un autre appareil, importe ton calendrier.json :' }), imp),
+    syncCard);
 }
 
 function edit(n, box) {
@@ -60,6 +133,71 @@ function edit(n, box) {
       persist(); render(); toast('Carte ' + n + ' enregistrée');
     } }));
   box.scrollIntoView({ behavior: 'smooth' });
+}
+
+/* ---------- Synchronisation avec AdventMyFriend → GitHub ---------- */
+const SKEY = 'avent_sync', REST = 'https://adventmyfriend.com/wp-json/advent/v1/';
+let sync = {}; try { sync = JSON.parse(localStorage.getItem(SKEY)) || {}; } catch {}
+if (!sync.src) sync.src = 'sv5anhhihtub';
+const saveSync = () => { try { localStorage.setItem(SKEY, JSON.stringify(sync)); } catch {} };
+let logText = '';
+const log = t => { logText += t + '\n'; const e = $('#synclog'); if (e) e.textContent = logText; };
+const ymd = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+
+// Transforme la réponse de l'autre site en carte de notre calendrier
+async function toCard(d) {
+  const msg = (d.text || '').trim();
+  if (d.embed) {                      // vidéo : on garde le lien classique (YouTube/Vimeo) pour l'autoplay
+    let u = d.embed;
+    const yt = u.match(/youtube(?:-nocookie)?\.com\/embed\/([\w-]+)/), vm = u.match(/player\.vimeo\.com\/video\/(\d+)/);
+    if (yt) u = 'https://www.youtube.com/watch?v=' + yt[1]; else if (vm) u = 'https://vimeo.com/' + vm[1];
+    return { type: 'video', message: msg, url: u, photo: '' };
+  }
+  if ((d.type === 'image' || d.type === 'gif') && d.image) {
+    let photo = d.image;              // à défaut de pouvoir copier l'image, on garde son adresse
+    try {
+      const b = await (await fetch(d.image)).blob();
+      photo = d.type === 'gif'
+        ? await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); })
+        : (await shrink(b)) || d.image;
+    } catch {}
+    return { type: 'photo', message: msg, url: '', photo };
+  }
+  return { type: 'text', message: [msg, d.url].filter(Boolean).join('\n'), url: '', photo: '' };
+}
+
+const gh = (o = {}) => fetch('https://api.github.com/repos/' + sync.repo + '/contents/calendrier.json', {
+  ...o, headers: { Authorization: 'Bearer ' + sync.token, Accept: 'application/vnd.github+json', ...(o.headers || {}) } });
+
+async function actualiser() {
+  if (!sync.repo || !sync.token) throw new Error('Renseigne le dépôt et le jeton GitHub.');
+  const T = today();
+  if (!T) throw new Error('Le calendrier commence le 1er décembre.');
+  log('Lecture du calendrier publié sur GitHub…');
+  let sha, base;
+  const meta = await gh();
+  if (meta.status === 404) base = { name: st.name, bg: st.bg, cards: Array(24).fill(null) };
+  else if (!meta.ok) throw new Error('GitHub a refusé la lecture (' + meta.status + ') : vérifie le dépôt et le jeton.');
+  else { sha = (await meta.json()).sha; base = await (await gh({ headers: { Accept: 'application/vnd.github.raw+json' } })).json(); }
+  if (!Array.isArray(base.cards) || base.cards.length !== 24) base.cards = Array(24).fill(null);
+  let added = 0;
+  for (let day = 1; day <= T; day++) {
+    if (day < T && filled(base.cards[day - 1])) continue;     // seuls le jour J et les jours manquants sont récupérés
+    log('Jour ' + day + '…');
+    let r, d;
+    try { r = await fetch(REST + 'door/' + encodeURIComponent(sync.src) + '/' + day + '?d=' + ymd()); d = await r.json(); }
+    catch { throw new Error('Impossible de joindre AdventMyFriend depuis ce navigateur (le site bloque peut-être cet accès).'); }
+    if (!r.ok || !d) throw new Error('AdventMyFriend a répondu une erreur pour le jour ' + day + '.');
+    if (!d.open) { log('  pas encore ouvert sur l’autre site, ignoré.'); continue; }
+    const c = await toCard(d);
+    if (filled(c)) { base.cards[day - 1] = c; added++; } else log('  case vide sur l’autre site, ignorée.');
+  }
+  log('Publication sur GitHub (' + added + ' carte(s) mise(s) à jour)…');
+  const bytes = new TextEncoder().encode(JSON.stringify(base)); let bin = '';
+  for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  const p = await gh({ method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: 'Mise à jour du jour ' + T, content: btoa(bin), sha }) });
+  if (!p.ok) throw new Error('GitHub a refusé la publication (' + p.status + ') : le jeton doit avoir le droit « Contents : Read and write ».');
+  st = base; persist(); render();
 }
 render();
 </script></body></html>
