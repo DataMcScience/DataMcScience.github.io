@@ -173,6 +173,15 @@ async function actualiser() {
   if (!sync.repo || !sync.token) throw new Error('Renseigne le dépôt et le jeton GitHub.');
   const T = today();
   if (!T) throw new Error('Le calendrier commence le 1er décembre.');
+  sync.repo = sync.repo.replace(/^https?:\/\/github\.com\//, '').replace(/\.git$/, '').replace(/\/+$/, ''); saveSync();
+  if (!/^[\w.-]+\/[\w.-]+$/.test(sync.repo)) throw new Error('Le dépôt doit s’écrire « proprietaire/depot », par exemple tonpseudo/tonpseudo.github.io (avec le « / »).');
+  log('Vérification du dépôt et du jeton…');
+  const rp = await fetch('https://api.github.com/repos/' + sync.repo, { headers: { Authorization: 'Bearer ' + sync.token, Accept: 'application/vnd.github+json' } });
+  if (rp.status === 401) throw new Error('Jeton invalide ou expiré.');
+  if (rp.status === 404) throw new Error('Dépôt « ' + sync.repo + ' » introuvable avec ce jeton : vérifie l’orthographe (proprietaire/depot) et que le jeton a été créé avec accès à CE dépôt (Repository access → Only select repositories).');
+  if (!rp.ok) throw new Error('GitHub a répondu une erreur (' + rp.status + ').');
+  const info = await rp.json();
+  if (info.permissions && info.permissions.push === false) throw new Error('Le jeton peut lire ce dépôt mais pas y écrire : ajoute la permission « Contents : Read and write ».');
   log('Lecture du calendrier publié sur GitHub…');
   let sha, base;
   const meta = await gh();
@@ -196,7 +205,7 @@ async function actualiser() {
   const bytes = new TextEncoder().encode(JSON.stringify(base)); let bin = '';
   for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
   const p = await gh({ method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: 'Mise à jour du jour ' + T, content: btoa(bin), sha }) });
-  if (!p.ok) throw new Error('GitHub a refusé la publication (' + p.status + ') : le jeton doit avoir le droit « Contents : Read and write ».');
+  if (!p.ok) throw new Error('GitHub a refusé la publication (' + p.status + '). Vérifie : dépôt écrit « proprietaire/depot », jeton avec accès à ce dépôt et « Contents : Read and write », et que la branche principale n’est pas protégée.');
   st = base; persist(); render();
 }
 render();
