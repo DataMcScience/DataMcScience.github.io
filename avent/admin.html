@@ -101,9 +101,9 @@ function render() {
     go.disabled = true; logText = ''; log('Début…');
     try { await actualiser(); log('✓ Terminé : le site sera à jour dans une minute environ.'); } catch (e) { log('✗ ' + e.message); }
     go.disabled = false; } });
-  const syncCard = el('details', { className: 'card' }, el('summary', { textContent: 'Synchronisation avancée (AdventMyFriend → GitHub)' }),
+  const syncCard = el('details', { className: 'card', open: !sync.token }, el('summary', { textContent: 'Synchronisation avancée (AdventMyFriend → GitHub)' }),
     el('p', { textContent: 'Récupère les cartes déjà ouvertes sur l’autre site et publie calendrier.json directement sur GitHub.' }),
-    f('Dépôt GitHub (ex. tonpseudo/avent)', 'repo'), f('Jeton GitHub (limité à ce dépôt)', 'token', 'password'), f('Identifiant du calendrier AdventMyFriend', 'src'),
+    f('Dépôt GitHub (proprietaire/depot)', 'repo'), f('Chemin du fichier dans le dépôt', 'path'), f('Jeton GitHub (limité à ce dépôt)', 'token', 'password'), f('Identifiant du calendrier AdventMyFriend', 'src'),
     go, el('pre', { id: 'synclog', textContent: logText, style: 'white-space:pre-wrap;font-size:.85em' }));
   app.replaceChildren(el('h1', { textContent: '🎄 Espace hôte' }),
     el('div', { className: 'card' }, el('h2', { textContent: 'Calendrier' }), name, bgs),
@@ -142,6 +142,8 @@ function edit(n, box) {
 const SKEY = 'avent_sync', REST = 'https://adventmyfriend.com/wp-json/advent/v1/';
 let sync = {}; try { sync = JSON.parse(localStorage.getItem(SKEY)) || {}; } catch {}
 if (!sync.src) sync.src = 'sv5anhhihtub';
+// Réglages par défaut de ce calendrier (le jeton, lui, se saisit une seule fois et reste dans ce navigateur)
+if (sync.v !== 2) { sync.repo = 'datamcscience/datamcscience.github.io'; sync.path = 'avent/calendrier.json'; sync.v = 2; saveSync(); }
 const saveSync = () => { try { localStorage.setItem(SKEY, JSON.stringify(sync)); } catch {} };
 let logText = '';
 const log = t => { logText += t + '\n'; const e = $('#synclog'); if (e) e.textContent = logText; };
@@ -169,14 +171,14 @@ async function toCard(d) {
   return { type: 'text', message: [msg, d.url].filter(Boolean).join('\n'), url: '', photo: '' };
 }
 
-const gh = (o = {}) => fetch('https://api.github.com/repos/' + sync.repo + '/contents/calendrier.json', {
+const gh = (o = {}) => fetch('https://api.github.com/repos/' + sync.repo + '/contents/' + sync.path, {
   ...o, headers: { Authorization: 'Bearer ' + sync.token, Accept: 'application/vnd.github+json', ...(o.headers || {}) } });
 
 async function actualiser() {
   if (!sync.repo || !sync.token) throw new Error('Renseigne le dépôt et le jeton GitHub.');
   const T = today();
   if (!T) throw new Error('Le calendrier commence le 1er décembre.');
-  sync.repo = sync.repo.replace(/^https?:\/\/github\.com\//, '').replace(/\.git$/, '').replace(/\/+$/, ''); saveSync();
+  sync.repo = sync.repo.replace(/^https?:\/\/github\.com\//, '').replace(/\.git$/, '').replace(/\/+$/, ''); sync.path = (sync.path || 'calendrier.json').replace(/^\/+/, ''); saveSync();
   if (!/^[\w.-]+\/[\w.-]+$/.test(sync.repo)) throw new Error('Le dépôt doit s’écrire « proprietaire/depot », par exemple tonpseudo/tonpseudo.github.io (avec le « / »).');
   log('Vérification du dépôt et du jeton…');
   const rp = await fetch('https://api.github.com/repos/' + sync.repo, { headers: { Authorization: 'Bearer ' + sync.token, Accept: 'application/vnd.github+json' } });
