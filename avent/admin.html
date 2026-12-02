@@ -141,10 +141,10 @@ function edit(n, box) {
 /* ---------- Synchronisation avec AdventMyFriend → GitHub ---------- */
 const SKEY = 'avent_sync', REST = 'https://adventmyfriend.com/wp-json/advent/v1/';
 let sync = {}; try { sync = JSON.parse(localStorage.getItem(SKEY)) || {}; } catch {}
+const saveSync = () => { try { localStorage.setItem(SKEY, JSON.stringify(sync)); } catch {} };
 if (!sync.src) sync.src = 'sv5anhhihtub';
 // Réglages par défaut de ce calendrier (le jeton, lui, se saisit une seule fois et reste dans ce navigateur)
 if (sync.v !== 2) { sync.repo = 'datamcscience/datamcscience.github.io'; sync.path = 'avent/calendrier.json'; sync.v = 2; saveSync(); }
-const saveSync = () => { try { localStorage.setItem(SKEY, JSON.stringify(sync)); } catch {} };
 let logText = '';
 const log = t => { logText += t + '\n'; const e = $('#synclog'); if (e) e.textContent = logText; };
 const ymd = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
@@ -178,7 +178,7 @@ async function actualiser() {
   if (!sync.repo || !sync.token) throw new Error('Renseigne le dépôt et le jeton GitHub.');
   const T = today();
   if (!T) throw new Error('Le calendrier commence le 1er décembre.');
-  sync.repo = sync.repo.replace(/^https?:\/\/github\.com\//, '').replace(/\.git$/, '').replace(/\/+$/, ''); sync.path = (sync.path || 'calendrier.json').replace(/^\/+/, ''); saveSync();
+  sync.repo = sync.repo.replace(/^https?:\/\/github\.com\//, '').replace(/\.git$/, '').replace(/\/+$/, ''); sync.repo = sync.repo.split('/').slice(0, 2).join('/'); sync.path = (sync.path || 'calendrier.json').replace(/^\/+/, ''); saveSync();
   if (!/^[\w.-]+\/[\w.-]+$/.test(sync.repo)) throw new Error('Le dépôt doit s’écrire « proprietaire/depot », par exemple tonpseudo/tonpseudo.github.io (avec le « / »).');
   log('Vérification du dépôt et du jeton…');
   const rp = await fetch('https://api.github.com/repos/' + sync.repo, { headers: { Authorization: 'Bearer ' + sync.token, Accept: 'application/vnd.github+json' } });
