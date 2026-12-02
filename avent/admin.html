@@ -24,8 +24,9 @@ button.sec{background:transparent;color:var(--ink);border:1px solid var(--line)}
 .bgs label{height:84px;border-radius:10px;color:#fff;display:flex;align-items:flex-end;padding:8px;font-size:.8rem;cursor:pointer;text-shadow:0 1px 3px #0009;outline:2px solid transparent;outline-offset:2px}
 .bgs label.sel{outline-color:var(--ink)}
 .err{color:var(--err);font-size:.9rem;margin-bottom:8px}
-details.card summary{cursor:pointer;font-weight:600}
-details.card[open] summary{margin-bottom:12px}
+details{margin-top:12px}
+details summary{cursor:pointer;color:var(--mut);font-size:.9rem}
+details[open] summary{margin-bottom:12px}
 pre{margin:12px 0 0;color:var(--mut)}
 #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:999px;display:none;z-index:10;font-size:.9rem}
 @media(min-width:560px){.days{grid-template-columns:repeat(8,1fr)}.bgs{grid-template-columns:repeat(4,1fr)}}
@@ -79,40 +80,26 @@ const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } c
 const app = $('#app');
 
 function render() {
-  const need = Math.min(24, Math.max(1, today() + 1));
   const name = el('input', { value: st.name, oninput: () => { st.name = name.value; st.meta = 1; persist(); } });
   const bgs = el('div', { className: 'bgs' });
   const drawBg = () => bgs.replaceChildren(...Object.keys(BG).map(k => el('label', { className: k === st.bg ? 'sel' : '', style: 'background:' + bgCss(k), onclick: () => { st.bg = k; st.meta = 1; persist(); drawBg(); } }, BG[k][0])));
   drawBg();
   const editor = el('div');
   const days = el('div', { className: 'days' }, ...st.cards.map((c, i) => el('button', { className: filled(c) ? 'ok' : '', textContent: (i + 1) + (filled(c) ? ' ✓' : ''), onclick: () => edit(i + 1, editor) })));
-  const er = el('div', { className: 'err' });
-  const imp = el('input', { type: 'file', accept: '.json,application/json', onchange: async () => {
-    try { const j = JSON.parse(await imp.files[0].text()); if (!Array.isArray(j.cards) || j.cards.length !== 24) throw 0; st = j; persist(); render(); toast('Calendrier importé'); }
-    catch { er.textContent = 'Fichier invalide.'; } } });
-  const dl = () => {
-    const missing = []; for (let i = 0; i < need; i++) if (!filled(st.cards[i])) missing.push(i + 1);
-    if (missing.length) { er.textContent = 'Avant de publier, il manque les cartes : ' + missing.join(', ') + ' (jusqu’au jour actuel + 1).'; return; }
-    er.textContent = '';
-    el('a', { href: URL.createObjectURL(new Blob([JSON.stringify(st)], { type: 'application/json' })), download: 'calendrier.json' }).click();
-  };
   const f = (p, k, ty) => { const i = el('input', { type: ty || 'text', placeholder: p, value: sync[k] || '', oninput: () => { sync[k] = i.value.trim(); saveSync(); } }); return i; };
-  const go = el('button', { textContent: '🔄 Actualiser depuis AdventMyFriend', onclick: async () => {
+  const go = el('button', { textContent: '🔄 Actualiser', onclick: async () => {
     go.disabled = true; logText = ''; log('Début…');
     try { await actualiser(); log('✓ Terminé : le site sera à jour dans une minute environ.'); } catch (e) { log('✗ ' + e.message); }
     go.disabled = false; } });
-  const syncCard = el('details', { className: 'card', open: !sync.token }, el('summary', { textContent: 'Synchronisation avancée (AdventMyFriend → GitHub)' }),
-    el('p', { textContent: 'Ajoute uniquement les nouvelles cartes de l’autre site (les cartes existantes ne sont jamais modifiées). Le titre et le fond viennent de cette page.' }),
-    f('Dépôt GitHub (proprietaire/depot)', 'repo'), f('Chemin du fichier dans le dépôt', 'path'), f('Jeton GitHub (limité à ce dépôt)', 'token', 'password'), f('Identifiant du calendrier AdventMyFriend', 'src'),
-    go, el('pre', { id: 'synclog', textContent: logText, style: 'white-space:pre-wrap;font-size:.85em' }));
+  const publish = el('div', { className: 'card' }, el('h2', { textContent: 'Publier' }),
+    el('p', { textContent: 'Envoie tes modifications (cartes, titre, fond) aux invités. Si la carte du jour est vide, elle est récupérée automatiquement.' }),
+    go, el('pre', { id: 'synclog', textContent: logText, style: 'white-space:pre-wrap;font-size:.85em' }),
+    el('details', { open: !sync.token }, el('summary', { textContent: 'Réglages' }),
+      f('Dépôt GitHub (proprietaire/depot)', 'repo'), f('Chemin du fichier dans le dépôt', 'path'), f('Jeton GitHub (limité à ce dépôt)', 'token', 'password'), f('Identifiant du calendrier AdventMyFriend', 'src')));
   app.replaceChildren(el('h1', { textContent: '🎄 Espace hôte' }),
     el('div', { className: 'card' }, el('h2', { textContent: 'Calendrier' }), name, bgs),
     el('div', { className: 'card' }, el('h2', { textContent: 'Les 24 cartes' }), days, editor),
-    el('div', { className: 'card' }, el('h2', { textContent: 'Publier' }),
-      el('p', { textContent: `Remplis au minimum les cartes 1 à ${need}, puis télécharge le fichier et remplace calendrier.json sur GitHub. À refaire chaque fois que tu modifies une carte.` }),
-      el('button', { textContent: 'Télécharger calendrier.json', onclick: dl }), er,
-      el('p', { textContent: 'Pour reprendre l’édition depuis un autre appareil, importe ton calendrier.json :' }), imp),
-    syncCard);
+    publish);
 }
 
 function edit(n, box) {
@@ -175,10 +162,9 @@ const gh = (o = {}) => fetch('https://api.github.com/repos/' + sync.repo + '/con
   ...o, headers: { Authorization: 'Bearer ' + sync.token, Accept: 'application/vnd.github+json', ...(o.headers || {}) } });
 
 async function actualiser() {
-  if (!sync.repo || !sync.token) throw new Error('Renseigne le dépôt et le jeton GitHub.');
-  const T = today();
-  if (!T) throw new Error('Le calendrier commence le 1er décembre.');
-  sync.repo = sync.repo.replace(/^https?:\/\/github\.com\//, '').replace(/\.git$/, '').replace(/\/+$/, ''); sync.repo = sync.repo.split('/').slice(0, 2).join('/'); sync.path = (sync.path || 'calendrier.json').replace(/^\/+/, ''); saveSync();
+  if (!sync.repo || !sync.token) throw new Error('Ouvre « Réglages » et renseigne le dépôt et le jeton GitHub.');
+  sync.repo = sync.repo.replace(/^https?:\/\/github\.com\//, '').replace(/\.git$/, '').replace(/\/+$/, '');
+  sync.repo = sync.repo.split('/').slice(0, 2).join('/'); sync.path = (sync.path || 'calendrier.json').replace(/^\/+/, ''); saveSync();
   if (!/^[\w.-]+\/[\w.-]+$/.test(sync.repo)) throw new Error('Le dépôt doit s’écrire « proprietaire/depot », par exemple tonpseudo/tonpseudo.github.io (avec le « / »).');
   log('Vérification du dépôt et du jeton…');
   const rp = await fetch('https://api.github.com/repos/' + sync.repo, { headers: { Authorization: 'Bearer ' + sync.token, Accept: 'application/vnd.github+json' } });
@@ -187,37 +173,45 @@ async function actualiser() {
   if (!rp.ok) throw new Error('GitHub a répondu une erreur (' + rp.status + ').');
   const info = await rp.json();
   if (info.permissions && info.permissions.push === false) throw new Error('Le jeton peut lire ce dépôt mais pas y écrire : ajoute la permission « Contents : Read and write ».');
-  log('Lecture du calendrier publié sur GitHub…');
-  let sha, base;
+
+  log('Lecture du calendrier publié…');
+  let sha, pub = null;
   const meta = await gh();
-  if (meta.status === 404) base = { name: st.name, bg: st.bg, cards: Array(24).fill(null) };
-  else if (!meta.ok) throw new Error('GitHub a refusé la lecture (' + meta.status + ') : vérifie le dépôt et le jeton.');
-  else { sha = (await meta.json()).sha; base = await (await gh({ headers: { Accept: 'application/vnd.github.raw+json' } })).json(); }
-  if (!Array.isArray(base.cards) || base.cards.length !== 24) base.cards = Array(24).fill(null);
-  let added = 0;
+  if (meta.status !== 404) {
+    if (!meta.ok) throw new Error('GitHub a refusé la lecture (' + meta.status + ').');
+    sha = (await meta.json()).sha;
+    pub = await (await gh({ headers: { Accept: 'application/vnd.github.raw+json' } })).json();
+  }
+  if (!pub || !Array.isArray(pub.cards) || pub.cards.length !== 24) pub = { name: st.name, bg: st.bg, cards: Array(24).fill(null) };
+  const before = JSON.stringify(pub), out = JSON.parse(before);
+
+  // 1. Tes modifications faites sur cette page (cartes, titre, fond). Une carte vide ici n'efface jamais une carte déjà publiée.
+  const metaSet = st.meta || st.bg !== 'sapin' || st.name !== 'Mon calendrier de l’Avent';
+  if (metaSet) { out.name = st.name; out.bg = st.bg; }
+  st.cards.forEach((c, i) => { if (filled(c)) out.cards[i] = c; });
+
+  // 2. Cartes encore vides jusqu'à aujourd'hui (dont celle du jour) : récupérées sur AdventMyFriend
+  const T = today();
   for (let day = 1; day <= T; day++) {
-    if (filled(base.cards[day - 1])) continue;     // on n'ajoute que les NOUVELLES cartes : une carte déjà présente n'est jamais modifiée
-    log('Jour ' + day + '…');
+    if (filled(out.cards[day - 1])) continue;
+    log('Jour ' + day + ' vide : récupération sur AdventMyFriend…');
     let r, d;
     try { r = await fetch(REST + 'door/' + encodeURIComponent(sync.src) + '/' + day + '?d=' + ymd()); d = await r.json(); }
     catch { throw new Error('Impossible de joindre AdventMyFriend depuis ce navigateur (le site bloque peut-être cet accès).'); }
     if (!r.ok || !d) throw new Error('AdventMyFriend a répondu une erreur pour le jour ' + day + '.');
     if (!d.open) { log('  pas encore ouvert sur l’autre site, ignoré.'); continue; }
     const c = await toCard(d);
-    if (filled(c)) { base.cards[day - 1] = c; added++; } else log('  case vide sur l’autre site, ignorée.');
+    if (filled(c)) out.cards[day - 1] = c; else log('  case vide sur l’autre site, ignorée.');
   }
-  // Titre et fond : gérés uniquement depuis cette page (jamais par l'autre site).
-  // Ils ne sont republiés que s'ils ont été choisis ici ; sinon ceux du fichier publié sont conservés.
-  const metaSet = st.meta || st.bg !== 'sapin' || st.name !== 'Mon calendrier de l’Avent';
-  const metaChanged = metaSet && (base.name !== st.name || base.bg !== st.bg);
-  if (metaSet) { base.name = st.name; base.bg = st.bg; }
-  if (!added && !metaChanged) { log('Rien à publier : aucune nouvelle carte.'); return; }
-  log('Publication sur GitHub (' + added + ' nouvelle(s) carte(s)' + (metaChanged ? ', titre/fond mis à jour' : '') + ')…');
-  const bytes = new TextEncoder().encode(JSON.stringify(base)); let bin = '';
+
+  st = out; persist(); render();
+  if (JSON.stringify(out) === before) { log('Rien à publier : le site est déjà à jour.'); return; }
+  log('Publication sur GitHub…');
+  const bytes = new TextEncoder().encode(JSON.stringify(out)); let bin = '';
   for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
-  const p = await gh({ method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: 'Mise à jour du jour ' + T, content: btoa(bin), sha }) });
+  const p = await gh({ method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: 'Mise à jour du calendrier', content: btoa(bin), sha }) });
   if (!p.ok) throw new Error('GitHub a refusé la publication (' + p.status + '). Vérifie : dépôt écrit « proprietaire/depot », jeton avec accès à ce dépôt et « Contents : Read and write », et que la branche principale n’est pas protégée.');
-  st = base; persist(); render();
 }
+
 render();
 </script></body></html>
