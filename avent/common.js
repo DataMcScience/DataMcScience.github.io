@@ -6,8 +6,7 @@ const BG = {
   sapin: ['Sapin et cadeaux', 'linear-gradient(#0b3d2e,#7a1f1f)'],
   laponie: ['Laponie sous la neige', 'linear-gradient(#cfe3f1,#5f86a8)'],
   montagne: ['Montagne et fondue', 'linear-gradient(#5b4636,#c98f3b)'],
-  aurore: ['Nuit et aurore boréale', 'linear-gradient(#050a24,#0f6b5a)'],
-  renne:['Renne & neige', 'linear-gradient(#0b3d2e,#7a1f1f)']
+  aurore: ['Nuit et aurore boréale', 'linear-gradient(#050a24,#0f6b5a)']
 };
 const bgCss = k => `url(fonds/${k}.jpg) center/cover, ${(BG[k] || BG.sapin)[1]}`;
 const filled = c => !!c && !!((c.type === 'text' && c.message) || (c.type === 'video' && c.url) || (c.type === 'photo' && c.photo));
@@ -22,6 +21,7 @@ const today = () => {
 const shrink = f => new Promise(ok => {
   const i = new Image();
   i.onload = () => { const k = Math.min(1, 1000 / Math.max(i.width, i.height)), c = el('canvas'); c.width = i.width * k; c.height = i.height * k; c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', .7)); };
+  i.onerror = () => ok(null);
   i.src = URL.createObjectURL(f);
 });
 function embed(u) {
