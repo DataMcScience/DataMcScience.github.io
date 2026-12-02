@@ -80,9 +80,9 @@ const app = $('#app');
 
 function render() {
   const need = Math.min(24, Math.max(1, today() + 1));
-  const name = el('input', { value: st.name, oninput: () => { st.name = name.value; persist(); } });
+  const name = el('input', { value: st.name, oninput: () => { st.name = name.value; st.meta = 1; persist(); } });
   const bgs = el('div', { className: 'bgs' });
-  const drawBg = () => bgs.replaceChildren(...Object.keys(BG).map(k => el('label', { className: k === st.bg ? 'sel' : '', style: 'background:' + bgCss(k), onclick: () => { st.bg = k; persist(); drawBg(); } }, BG[k][0])));
+  const drawBg = () => bgs.replaceChildren(...Object.keys(BG).map(k => el('label', { className: k === st.bg ? 'sel' : '', style: 'background:' + bgCss(k), onclick: () => { st.bg = k; st.meta = 1; persist(); drawBg(); } }, BG[k][0])));
   drawBg();
   const editor = el('div');
   const days = el('div', { className: 'days' }, ...st.cards.map((c, i) => el('button', { className: filled(c) ? 'ok' : '', textContent: (i + 1) + (filled(c) ? ' ✓' : ''), onclick: () => edit(i + 1, editor) })));
@@ -102,7 +102,7 @@ function render() {
     try { await actualiser(); log('✓ Terminé : le site sera à jour dans une minute environ.'); } catch (e) { log('✗ ' + e.message); }
     go.disabled = false; } });
   const syncCard = el('details', { className: 'card', open: !sync.token }, el('summary', { textContent: 'Synchronisation avancée (AdventMyFriend → GitHub)' }),
-    el('p', { textContent: 'Récupère les cartes déjà ouvertes sur l’autre site et publie calendrier.json directement sur GitHub.' }),
+    el('p', { textContent: 'Ajoute uniquement les nouvelles cartes de l’autre site (les cartes existantes ne sont jamais modifiées). Le titre et le fond viennent de cette page.' }),
     f('Dépôt GitHub (proprietaire/depot)', 'repo'), f('Chemin du fichier dans le dépôt', 'path'), f('Jeton GitHub (limité à ce dépôt)', 'token', 'password'), f('Identifiant du calendrier AdventMyFriend', 'src'),
     go, el('pre', { id: 'synclog', textContent: logText, style: 'white-space:pre-wrap;font-size:.85em' }));
   app.replaceChildren(el('h1', { textContent: '🎄 Espace hôte' }),
@@ -196,7 +196,7 @@ async function actualiser() {
   if (!Array.isArray(base.cards) || base.cards.length !== 24) base.cards = Array(24).fill(null);
   let added = 0;
   for (let day = 1; day <= T; day++) {
-    if (day < T && filled(base.cards[day - 1])) continue;     // seuls le jour J et les jours manquants sont récupérés
+    if (filled(base.cards[day - 1])) continue;     // on n'ajoute que les NOUVELLES cartes : une carte déjà présente n'est jamais modifiée
     log('Jour ' + day + '…');
     let r, d;
     try { r = await fetch(REST + 'door/' + encodeURIComponent(sync.src) + '/' + day + '?d=' + ymd()); d = await r.json(); }
@@ -206,7 +206,13 @@ async function actualiser() {
     const c = await toCard(d);
     if (filled(c)) { base.cards[day - 1] = c; added++; } else log('  case vide sur l’autre site, ignorée.');
   }
-  log('Publication sur GitHub (' + added + ' carte(s) mise(s) à jour)…');
+  // Titre et fond : gérés uniquement depuis cette page (jamais par l'autre site).
+  // Ils ne sont republiés que s'ils ont été choisis ici ; sinon ceux du fichier publié sont conservés.
+  const metaSet = st.meta || st.bg !== 'sapin' || st.name !== 'Mon calendrier de l’Avent';
+  const metaChanged = metaSet && (base.name !== st.name || base.bg !== st.bg);
+  if (metaSet) { base.name = st.name; base.bg = st.bg; }
+  if (!added && !metaChanged) { log('Rien à publier : aucune nouvelle carte.'); return; }
+  log('Publication sur GitHub (' + added + ' nouvelle(s) carte(s)' + (metaChanged ? ', titre/fond mis à jour' : '') + ')…');
   const bytes = new TextEncoder().encode(JSON.stringify(base)); let bin = '';
   for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
   const p = await gh({ method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: 'Mise à jour du jour ' + T, content: btoa(bin), sha }) });
