@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Le carré magique de Kaldor – comparer des économies</title>
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--fg:#1f2430;--mut:#667085;--line:#e3e1d9;--acc:#2b5fd9;--accbg:#e8eefc;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15171c;--card:#1e2128;--fg:#eceff4;--mut:#9aa3b2;--line:#2f343e;--acc:#7ea2ff;--accbg:#262c3d}}
+:root[data-theme="dark"]{--bg:#15171c;--card:#1e2128;--fg:#eceff4;--mut:#9aa3b2;--line:#2f343e;--acc:#7ea2ff;--accbg:#262c3d}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px);scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:48px 20px 24px;text-align:center}
+header h1{margin:0 0 8px;font-size:clamp(1.8rem,5vw,2.6rem);letter-spacing:-.02em}
+header p{margin:0 auto;max-width:620px;color:var(--mut)}
+main{max-width:1000px;margin:0 auto;padding:0 16px 60px}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:28px;margin:20px 0}
+h2{margin:0 0 4px;font-size:1.35rem}
+.num{display:inline-block;background:var(--acc);color:#fff;border-radius:50%;width:28px;height:28px;text-align:center;line-height:28px;font-size:.9rem;margin-right:8px}
+.sub{color:var(--mut);margin:0 0 18px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media(max-width:760px){.grid2{grid-template-columns:1fr}section{padding:20px}}
+.obj{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:16px 0}
+.obj div{background:var(--accbg);border-radius:12px;padding:12px 14px;font-size:.93rem}
+.obj b{display:block;color:var(--acc)}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:right;white-space:nowrap}
+th{background:var(--accbg);font-weight:600}th:first-child,td:first-child{text-align:left}
+input[type=text],input[type=number]{width:100%;min-width:90px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit}
+button{font:inherit;cursor:pointer;border:1px solid var(--acc);background:var(--acc);color:#fff;border-radius:10px;padding:9px 16px}
+button.sec{background:transparent;color:var(--acc)}button:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 14px;margin:8px 0 16px;font-size:.9rem}
+.chips label{display:flex;gap:6px;align-items:flex-start}
+.cv{position:relative;height:420px}
+.note{color:var(--mut);font-size:.85rem}
+.msg{padding:14px;border:1px dashed var(--line);border-radius:12px;color:var(--mut);text-align:center}
+#capture{background:#fff;color:#1f2430;border-radius:12px;padding:22px}
+#capture h3{margin:0 0 4px;font-size:1.15rem}
+#capture th{background:#e8eefc;color:#1f2430}#capture th,#capture td{border-color:#d9d9d2}
+.rk{list-style:none;margin:0;padding:0}
+.rk li{display:flex;align-items:center;gap:10px;margin:8px 0}
+.rk .p{width:26px;height:26px;border-radius:50%;background:#2b5fd9;color:#fff;text-align:center;line-height:26px;font-size:.85rem;flex:none}
+.rk .bar{flex:1;background:#eceae3;border-radius:6px;height:10px;overflow:hidden}.rk .bar i{display:block;height:100%}
+.rk .s{font-variant-numeric:tabular-nums;min-width:70px;text-align:right}
+</style>
+</head>
+<body>
+<header>
+<h1>Le carré magique de Kaldor</h1>
+<p>Comparer des économies avec quelques indicateurs, les classer par score et les visualiser sur un radar.</p>
+</header>
+<main>
+
+<section id="s1">
+<h2><span class="num">1</span>Le principe de Kaldor</h2>
+<p class="sub">Un outil simple pour juger la santé d’une économie en un coup d’œil.</p>
+<p>En 1971, l’économiste britannique Nicholas Kaldor propose de résumer la politique économique d’un pays par quatre objectifs, représentés sur les quatre branches d’un carré. Plus le polygone obtenu est grand, meilleure est la situation globale ; un polygone déformé montre qu’un objectif est atteint au détriment d’un autre.</p>
+<div class="obj">
+<div><b>Croissance</b>Production de richesse (PIB). À maximiser.</div>
+<div><b>Plein emploi</b>Taux de chômage. À minimiser.</div>
+<div><b>Stabilité des prix</b>Taux d’inflation. À minimiser.</div>
+<div><b>Équilibre extérieur</b>Balance commerciale. À maximiser.</div>
+</div>
+<p>Ce site reprend cette idée et l’étend à d’autres indicateurs (dette, IDH, liberté de la presse…). Pour chaque indicateur, les pays sont placés entre le pire et le meilleur d’entre eux (normalisation min-max, avec le sens inversé quand il faut minimiser). Le <b>score</b> d’un pays est la somme de ces indices : plus il est élevé, mieux le pays est classé.</p>
+</section>
+
+<section id="s2">
+<h2><span class="num">2</span>Un exemple</h2>
+<p class="sub">Quatre pays, six indicateurs. Valeurs approximatives, à titre d’illustration uniquement.</p>
+<div class="grid2">
+<div class="wrap" id="exTable"></div>
+<div class="cv"><canvas id="exChart"></canvas></div>
+</div>
+<p class="note">PIB et balance commerciale en milliards de dollars ; inflation et chômage en %. ↑ : plus c’est grand, mieux c’est ; ↓ : plus c’est petit, mieux c’est. Sur le radar, plus un point est loin du centre, meilleur est le résultat.</p>
+</section>
+
+<section id="s3">
+<h2><span class="num">3</span>À vous de jouer</h2>
+<p class="sub">Choisissez les indicateurs, ajoutez vos pays et saisissez vos valeurs : le graphique se met à jour automatiquement.</p>
+<div class="chips" id="chips"></div>
+<div class="row">
+<button class="sec" id="addC">+ Ajouter un pays</button>
+<button class="sec" id="delC">− Retirer le dernier</button>
+<button class="sec" id="fill">Pré-remplir avec l’exemple</button>
+</div>
+<div class="wrap" id="inTable"></div>
+<div class="cv" style="margin-top:18px"><canvas id="inChart"></canvas></div>
+<div class="msg" id="inMsg"></div>
+<div class="row"><button id="toBilan" disabled>Voir mon bilan</button></div>
+</section>
+
+<section id="s4">
+<h2><span class="num">4</span>Votre bilan</h2>
+<p class="sub">Graphique, classement et valeurs saisies.</p>
+<div class="msg" id="bMsg">Complétez la section 3 puis cliquez sur « Voir mon bilan ».</div>
+<div id="capture" hidden>
+<h3>Bilan – Carré magique de Kaldor</h3>
+<p class="note" id="bDate" style="margin:0 0 14px"></p>
+<div class="grid2">
+<div class="cv" style="height:360px"><canvas id="bChart"></canvas></div>
+<div><b>Classement des pays</b><ol class="rk" id="rank" style="margin-top:12px"></ol></div>
+</div>
+<div class="wrap" id="bTable" style="margin-top:18px"></div>
+</div>
+<div class="row"><button id="dl" disabled>Télécharger le bilan</button></div>
+<p class="note" id="dlMsg"></p>
+</section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+const IND=[
+{k:"PIB",o:"max"},{k:"Inflation",o:"min"},{k:"Chômage",o:"min"},{k:"Balance commerciale",o:"max"},
+{k:"Solde budgétaire",o:"max"},{k:"PIB par habitant",o:"max"},{k:"Parité de pouvoir d’achat",o:"max"},{k:"Taux d’intérêt",o:"min"},
+{k:"Dette publique",o:"min"},{k:"Taux de croissance",o:"max"},{k:"Indice de développement humain",o:"max"},{k:"Score RSF",o:"max"}];
+const OBJ=Object.fromEntries(IND.map(i=>[i.k,i.o]));
+const PAL=["#2b5fd9","#e0592a","#2a9d6f","#b8409b","#d9a21b","#2fa7c9","#7a5af8","#8a8f98"];
+const EX={countries:["France","Japon","Etats-unis","Brésil"],inds:["PIB","Inflation","Chômage","Balance commerciale","Indice de développement humain","Score RSF"],vals:{
+"PIB":{"France":3030,"Japon":4210,"Etats-unis":27360,"Brésil":2170},
+"Inflation":{"France":5.7,"Japon":3.3,"Etats-unis":4.1,"Brésil":4.6},
+"Chômage":{"France":7.3,"Japon":2.6,"Etats-unis":3.6,"Brésil":7.8},
+"Balance commerciale":{"France":-60,"Japon":-50,"Etats-unis":-780,"Brésil":95},
+"Indice de développement humain":{"France":0.91,"Japon":0.92,"Etats-unis":0.927,"Brésil":0.76},
+"Score RSF":{"France":76,"Japon":64,"Etats-unis":65,"Brésil":64}}};
+const $=id=>document.getElementById(id);
+const sign=k=>OBJ[k]==="min"?" ↓":" ↑";
+
+function stats(st,k){const v=st.countries.map(c=>st.vals[k][c]);const mn=Math.min(...v),mx=Math.max(...v);return{mn,mx,e:mx-mn}}
+function pos(st,k,c){const {mn,e}=stats(st,k);if(!e)return .5;const p=(st.vals[k][c]-(mn-.1*e))/(1.2*e);return OBJ[k]==="min"?1-p:p}
+function scores(st){const s={};st.countries.forEach(c=>{s[c]=st.inds.reduce((t,k)=>{const {mn,e}=stats(st,k);if(!e)return t+1;const n=(st.vals[k][c]-mn)/e;return t+(OBJ[k]==="min"?1-n:n)},0)});
+return Object.entries(s).sort((a,b)=>b[1]-a[1])}
+
+function radar(old,canvas,st,light){
+ if(old)old.destroy();
+ const txt=light?"#1f2430":getComputedStyle(document.documentElement).getPropertyValue("--fg").trim();
+ const grid=light?"#d4d4cc":"rgba(128,128,128,.3)";
+ const ds=st.countries.map((c,i)=>{const col=PAL[i%PAL.length];return{label:c,borderColor:col,backgroundColor:col+"26",pointBackgroundColor:col,borderWidth:2.5,pointRadius:4,data:st.inds.map(k=>pos(st,k,c)),raw:st.inds.map(k=>st.vals[k][c])}});
+ return new Chart(canvas,{type:"radar",data:{labels:st.inds.map(k=>k+sign(k)),datasets:ds},options:{responsive:true,maintainAspectRatio:false,animation:{duration:light?0:400},
+  scales:{r:{min:0,max:1,ticks:{display:false,stepSize:.2},grid:{color:grid},angleLines:{color:grid},pointLabels:{color:txt,font:{size:11}}}},
+  plugins:{legend:{position:"bottom",labels:{color:txt,usePointStyle:true}},tooltip:{callbacks:{label:x=>x.dataset.label+" : "+x.dataset.raw[x.dataIndex]}}}}});
+}
+
+function fmt(v){return Number.isInteger(v)?String(v):String(+v.toFixed(3))}
+function table(box,st){
+ box.textContent="";const t=document.createElement("table");const h=t.insertRow();
+ ["Pays",...st.inds.map(k=>k+sign(k))].forEach(x=>{const th=document.createElement("th");th.textContent=x;h.appendChild(th)});
+ st.countries.forEach(c=>{const r=t.insertRow();r.insertCell().textContent=c;st.inds.forEach(k=>{r.insertCell().textContent=fmt(st.vals[k][c])})});
+ box.appendChild(t);
+}
+
+/* Section 2 */
+table($("exTable"),EX);
+let exCh=radar(null,$("exChart"),EX,false);
+
+/* Section 3 */
+const S={countries:["Pays A","Pays B"],inds:EX.inds.slice(0,4),raw:{}}; // raw[k][i] = texte saisi
+let inCh=null,bCh=null,valid=null,tm;
+function ensureRaw(){S.inds.forEach(k=>{S.raw[k]=S.raw[k]||[];while(S.raw[k].length<S.countries.length)S.raw[k].push("")})}
+function chips(){const b=$("chips");b.textContent="";IND.forEach(i=>{const l=document.createElement("label"),c=document.createElement("input");c.type="checkbox";c.checked=S.inds.includes(i.k);
+ c.onchange=()=>{S.inds=IND.map(x=>x.k).filter(k=>k===i.k?c.checked:S.inds.includes(k));buildIn()};
+ l.append(c,document.createTextNode(i.k+sign(i.k)));b.appendChild(l)})}
+function buildIn(){
+ ensureRaw();const box=$("inTable");box.textContent="";const t=document.createElement("table"),h=t.insertRow();
+ ["Pays",...S.inds.map(k=>k+sign(k))].forEach(x=>{const th=document.createElement("th");th.textContent=x;h.appendChild(th)});
+ S.countries.forEach((c,r)=>{const tr=t.insertRow(),n=document.createElement("input");n.type="text";n.value=c;n.setAttribute("aria-label","Nom du pays");
+  n.oninput=()=>{S.countries[r]=n.value;sched()};tr.insertCell().appendChild(n);
+  S.inds.forEach(k=>{const i=document.createElement("input");i.type="number";i.step="any";i.value=S.raw[k][r];i.setAttribute("aria-label",k+" – "+c);
+   i.oninput=()=>{S.raw[k][r]=i.value;sched()};tr.insertCell().appendChild(i)})});
+ box.appendChild(t);update();
+}
+function sched(){clearTimeout(tm);tm=setTimeout(update,250)}
+function update(){
+ const names=S.countries.map(c=>c.trim());let err="";
+ if(S.inds.length<3)err="Choisissez au moins 3 indicateurs pour obtenir un radar.";
+ else if(names.some(n=>!n))err="Donnez un nom à chaque pays.";
+ else if(new Set(names).size<names.length)err="Les noms de pays doivent être différents.";
+ else if(S.countries.length<2)err="Ajoutez au moins 2 pays.";
+ const vals={};
+ if(!err){for(const k of S.inds){vals[k]={};for(let r=0;r<names.length;r++){const x=String(S.raw[k][r]).trim().replace(",",".");const v=parseFloat(x);if(x===""||!isFinite(v)){err="Il manque des valeurs : le graphique apparaît quand toutes les cases sont remplies.";break}vals[k][names[r]]=v}if(err)break}}
+ $("toBilan").disabled=!!err;$("inMsg").hidden=!err;$("inMsg").textContent=err;
+ if(err){valid=null;if(inCh){inCh.destroy();inCh=null}$("inChart").parentElement.hidden=true;return}
+ valid={countries:names,inds:[...S.inds],vals};
+ $("inChart").parentElement.hidden=false;inCh=radar(inCh,$("inChart"),valid,false);
+}
+$("addC").onclick=()=>{S.countries.push("Pays "+String.fromCharCode(65+S.countries.length%26));buildIn()};
+$("delC").onclick=()=>{if(S.countries.length>2){S.countries.pop();S.inds.forEach(k=>S.raw[k].pop());buildIn()}};
+$("fill").onclick=()=>{S.countries=[...EX.countries];S.inds=[...EX.inds];S.raw={};EX.inds.forEach(k=>S.raw[k]=EX.countries.map(c=>String(EX.vals[k][c])));chips();buildIn()};
+
+/* Section 4 */
+$("toBilan").onclick=()=>{
+ if(!valid)return;const st=JSON.parse(JSON.stringify(valid));
+ $("bMsg").hidden=true;$("capture").hidden=false;
+ $("bDate").textContent="Établi le "+new Date().toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"});
+ bCh=radar(bCh,$("bChart"),st,true);
+ const rk=scores(st),n=st.inds.length,ol=$("rank");ol.textContent="";
+ rk.forEach(([c,s],i)=>{const li=document.createElement("li"),p=document.createElement("span"),nm=document.createElement("span"),bar=document.createElement("span"),f=document.createElement("i"),sc=document.createElement("span");
+  p.className="p";p.textContent=i+1;nm.textContent=c;nm.style.minWidth="90px";bar.className="bar";f.style.width=(s/n*100)+"%";f.style.background=PAL[st.countries.indexOf(c)%PAL.length];bar.appendChild(f);sc.className="s";sc.textContent=s.toFixed(2)+" / "+n;
+  li.append(p,nm,bar,sc);ol.appendChild(li)});
+ table($("bTable"),st);$("dl").disabled=false;$("s4").scrollIntoView();
+};
+let dlc=null;
+if(window.claude&&claude.use)claude.use("downloads").then(d=>{dlc=d}).catch(()=>{});
+$("dl").onclick=async()=>{
+ const m=$("dlMsg");m.textContent="";
+ if(!dlc){m.textContent="Le téléchargement n’est pas disponible dans cet affichage. Ouvrez la page dans le navigateur pour enregistrer le PDF.";return}
+ try{
+  $("dl").disabled=true;m.textContent="Création du PDF…";
+  const cv=await html2canvas($("capture"),{scale:2,backgroundColor:"#ffffff"});
+  const {jsPDF}=window.jspdf,pdf=new jsPDF({orientation:"portrait",unit:"mm",format:"a4"});
+  const w=190,h=cv.height*w/cv.width;pdf.addImage(cv.toDataURL("image/png"),"PNG",10,10,w,Math.min(h,277));
+  await dlc.save({filename:"bilan-kaldor.pdf",data:pdf.output("blob")});m.textContent="";
+ }catch(e){m.textContent=(e&&e.code==="declined")?"Téléchargement annulé.":"Impossible de créer ou d’enregistrer le PDF."}
+ $("dl").disabled=false;
+};
+
+chips();buildIn();
+</script>
+</body>
+</html>
