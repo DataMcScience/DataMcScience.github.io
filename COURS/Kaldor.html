@@ -4,46 +4,56 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Le carré magique de Kaldor – comparer des économies</title>
+<meta name="claude:search" content="Outil interactif pour comparer des économies selon le carré magique de Kaldor : on choisit des indicateurs (PIB, inflation, chômage, balance commerciale, ou les siens), on saisit des valeurs par pays, et l’on obtient un graphique radar, un classement par score et un bilan téléchargeable en PDF. Aussi appelé diagramme radar ou toile d’araignée économique.">
 <style>
 :root{--bg:#f6f5f1;--card:#fff;--fg:#1f2430;--mut:#667085;--line:#e3e1d9;--acc:#2b5fd9;--accbg:#e8eefc;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15171c;--card:#1e2128;--fg:#eceff4;--mut:#9aa3b2;--line:#2f343e;--acc:#7ea2ff;--accbg:#262c3d}}
 :root[data-theme="dark"]{--bg:#15171c;--card:#1e2128;--fg:#eceff4;--mut:#9aa3b2;--line:#2f343e;--acc:#7ea2ff;--accbg:#262c3d}
 *{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px);scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-header{padding:48px 20px 24px;text-align:center}
+header{padding:44px 20px 20px;text-align:center}
 header h1{margin:0 0 8px;font-size:clamp(1.8rem,5vw,2.6rem);letter-spacing:-.02em}
 header p{margin:0 auto;max-width:620px;color:var(--mut)}
-main{max-width:1000px;margin:0 auto;padding:0 16px 60px}
-section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:28px;margin:20px 0}
-h2{margin:0 0 4px;font-size:1.35rem}
+main{max-width:1100px;margin:0 auto;padding:0 16px 60px}
+section,details.tech{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:26px;margin:20px 0}
+h2{margin:0 0 4px;font-size:1.3rem}
 .num{display:inline-block;background:var(--acc);color:#fff;border-radius:50%;width:28px;height:28px;text-align:center;line-height:28px;font-size:.9rem;margin-right:8px}
-.sub{color:var(--mut);margin:0 0 18px}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
-@media(max-width:760px){.grid2{grid-template-columns:1fr}section{padding:20px}}
-.obj{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:16px 0}
-.obj div{background:var(--accbg);border-radius:12px;padding:12px 14px;font-size:.93rem}
+.sub{color:var(--mut);margin:0 0 16px}
+.top{display:grid;grid-template-columns:1fr 1.25fr;gap:20px;align-items:stretch}
+.top section{margin:20px 0 0}
+@media(max-width:860px){.top{grid-template-columns:1fr}section,details.tech{padding:18px}}
+.obj{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin:14px 0 0}
+.obj div{background:var(--accbg);border-radius:12px;padding:10px 12px;font-size:.9rem}
 .obj b{display:block;color:var(--acc)}
 .wrap{overflow-x:auto}
-table{border-collapse:collapse;width:100%;font-size:.9rem}
-th,td{border:1px solid var(--line);padding:7px 10px;text-align:right;white-space:nowrap}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+th,td{border:1px solid var(--line);padding:6px 9px;text-align:right;white-space:nowrap}
 th{background:var(--accbg);font-weight:600}th:first-child,td:first-child{text-align:left}
-input[type=text],input[type=number]{width:100%;min-width:90px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit}
-button{font:inherit;cursor:pointer;border:1px solid var(--acc);background:var(--acc);color:#fff;border-radius:10px;padding:9px 16px}
+input[type=text],input[type=number],select{width:100%;min-width:90px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit}
+button{font:inherit;cursor:pointer;border:1px solid var(--acc);background:var(--acc);color:#fff;border-radius:10px;padding:8px 15px}
 button.sec{background:transparent;color:var(--acc)}button:disabled{opacity:.45;cursor:not-allowed}
-.row{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
-.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 14px;margin:8px 0 16px;font-size:.9rem}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px 14px;margin:8px 0;font-size:.9rem}
 .chips label{display:flex;gap:6px;align-items:flex-start}
-.cv{position:relative;height:420px}
+.more{margin:4px 0 12px}.more summary{cursor:pointer;color:var(--acc);font-weight:600}
+.newI{display:flex;flex-wrap:wrap;gap:8px;align-items:end;background:var(--accbg);border-radius:12px;padding:12px;margin:8px 0}
+.newI label{font-size:.85rem;color:var(--mut);display:block}.newI div{flex:1;min-width:160px}
+.cv{position:relative;height:380px}
 .note{color:var(--mut);font-size:.85rem}
+.tip{background:var(--accbg);border-radius:12px;padding:10px 14px;margin:10px 0;font-size:.9rem}
 .msg{padding:14px;border:1px dashed var(--line);border-radius:12px;color:var(--mut);text-align:center}
 #capture{background:#fff;color:#1f2430;border-radius:12px;padding:22px}
 #capture h3{margin:0 0 4px;font-size:1.15rem}
 #capture th{background:#e8eefc;color:#1f2430}#capture th,#capture td{border-color:#d9d9d2}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:20px}@media(max-width:760px){.g2{grid-template-columns:1fr}}
 .rk{list-style:none;margin:0;padding:0}
 .rk li{display:flex;align-items:center;gap:10px;margin:8px 0}
 .rk .p{width:26px;height:26px;border-radius:50%;background:#2b5fd9;color:#fff;text-align:center;line-height:26px;font-size:.85rem;flex:none}
 .rk .bar{flex:1;background:#eceae3;border-radius:6px;height:10px;overflow:hidden}.rk .bar i{display:block;height:100%}
 .rk .s{font-variant-numeric:tabular-nums;min-width:70px;text-align:right}
+details.tech summary{cursor:pointer;font-weight:700;font-size:1.1rem}
+details.tech h4{margin:18px 0 4px;color:var(--acc)}details.tech p,details.tech ul{margin:4px 0;font-size:.93rem}
+code,pre{background:var(--accbg);border-radius:6px;font-size:.85rem}code{padding:1px 5px}pre{padding:10px;overflow-x:auto}
 </style>
 </head>
 <body>
@@ -53,33 +63,42 @@ button.sec{background:transparent;color:var(--acc)}button:disabled{opacity:.45;c
 </header>
 <main>
 
+<div class="top">
 <section id="s1">
-<h2><span class="num">1</span>Le principe de Kaldor</h2>
-<p class="sub">Un outil simple pour juger la santé d’une économie en un coup d’œil.</p>
-<p>En 1971, l’économiste britannique Nicholas Kaldor propose de résumer la politique économique d’un pays par quatre objectifs, représentés sur les quatre branches d’un carré. Plus le polygone obtenu est grand, meilleure est la situation globale ; un polygone déformé montre qu’un objectif est atteint au détriment d’un autre.</p>
+<h2><span class="num">1</span>Le principe</h2>
+<p class="sub">Juger la santé d’une économie en un coup d’œil.</p>
+<p>En 1971, l’économiste britannique Nicholas Kaldor résume la politique économique d’un pays par quatre objectifs, placés sur les branches d’un carré. Un objectif atteint au détriment d’un autre déforme le polygone.</p>
 <div class="obj">
-<div><b>Croissance</b>Production de richesse (PIB). À maximiser.</div>
-<div><b>Plein emploi</b>Taux de chômage. À minimiser.</div>
-<div><b>Stabilité des prix</b>Taux d’inflation. À minimiser.</div>
-<div><b>Équilibre extérieur</b>Balance commerciale. À maximiser.</div>
+<div><b>Croissance</b>PIB, à maximiser</div>
+<div><b>Plein emploi</b>Chômage, à minimiser</div>
+<div><b>Stabilité des prix</b>Inflation, à minimiser</div>
+<div><b>Équilibre extérieur</b>Balance commerciale, à maximiser</div>
 </div>
-<p>Ce site reprend cette idée et l’étend à d’autres indicateurs (dette, IDH, liberté de la presse…). Pour chaque indicateur, les pays sont placés entre le pire et le meilleur d’entre eux (normalisation min-max, avec le sens inversé quand il faut minimiser). Le <b>score</b> d’un pays est la somme de ces indices : plus il est élevé, mieux le pays est classé.</p>
 </section>
 
 <section id="s2">
 <h2><span class="num">2</span>Un exemple</h2>
-<p class="sub">Quatre pays, six indicateurs. Valeurs approximatives, à titre d’illustration uniquement.</p>
-<div class="grid2">
+<p class="sub">Quatre pays, quatre indicateurs de base (valeurs approximatives, à titre d’illustration).</p>
 <div class="wrap" id="exTable"></div>
-<div class="cv"><canvas id="exChart"></canvas></div>
-</div>
-<p class="note">PIB et balance commerciale en milliards de dollars ; inflation et chômage en %. ↑ : plus c’est grand, mieux c’est ; ↓ : plus c’est petit, mieux c’est. Sur le radar, plus un point est loin du centre, meilleur est le résultat.</p>
+<div class="cv" style="margin-top:12px"><canvas id="exChart"></canvas></div>
+<div class="row"><button class="sec" id="tipBtn" aria-expanded="false">💡 Astuce : lire le graphique</button></div>
+<div class="tip" id="tip" hidden>Plus un point est loin du centre, meilleur est le résultat (↑ maximiser, ↓ minimiser). Un polygone large et régulier signale une économie équilibrée. Le <b>score</b> est la somme des indices (0 à 1) de chaque indicateur.</div>
+<p class="note">PIB et balance commerciale en milliards de dollars ; inflation et chômage en %.</p>
 </section>
+</div>
 
 <section id="s3">
 <h2><span class="num">3</span>À vous de jouer</h2>
 <p class="sub">Choisissez les indicateurs, ajoutez vos pays et saisissez vos valeurs : le graphique se met à jour automatiquement.</p>
-<div class="chips" id="chips"></div>
+<div class="chips" id="chipsBase"></div>
+<details class="more"><summary>Enrichir les indicateurs</summary><div class="chips" id="chipsMore"></div></details>
+<div class="row"><button class="sec" id="addI">+ Ajouter un indicateur</button></div>
+<div class="newI" id="newI" hidden>
+<div><label for="niName">Nom de l’indicateur</label><input type="text" id="niName" maxlength="40" placeholder="ex. Taux d’épargne"></div>
+<div><label for="niObj">Objectif</label><select id="niObj"><option value="max">Maximiser (plus c’est grand, mieux c’est)</option><option value="min">Minimiser (plus c’est petit, mieux c’est)</option></select></div>
+<button id="niOk">Ajouter</button><button class="sec" id="niNo">Annuler</button>
+<span class="note" id="niErr" style="width:100%"></span>
+</div>
 <div class="row">
 <button class="sec" id="addC">+ Ajouter un pays</button>
 <button class="sec" id="delC">− Retirer le dernier</button>
@@ -98,7 +117,7 @@ button.sec{background:transparent;color:var(--acc)}button:disabled{opacity:.45;c
 <div id="capture" hidden>
 <h3>Bilan – Carré magique de Kaldor</h3>
 <p class="note" id="bDate" style="margin:0 0 14px"></p>
-<div class="grid2">
+<div class="g2">
 <div class="cv" style="height:360px"><canvas id="bChart"></canvas></div>
 <div><b>Classement des pays</b><ol class="rk" id="rank" style="margin-top:12px"></ol></div>
 </div>
@@ -107,25 +126,46 @@ button.sec{background:transparent;color:var(--acc)}button:disabled{opacity:.45;c
 <div class="row"><button id="dl" disabled>Télécharger le bilan</button></div>
 <p class="note" id="dlMsg"></p>
 </section>
+
+<details class="tech" id="tech">
+<summary>Fonctionnement technique</summary>
+<h4>Graphiques</h4>
+<p>Les radars sont dessinés avec <b>Chart.js 4.4.1</b> (type <code>radar</code>, chargé depuis cdnjs). La fonction <code>radar(ancien, canvas, état, clair)</code> détruit l’ancien graphique avant d’en créer un nouveau ; le mode « clair » (fond blanc, sans animation) sert au bilan exporté.</p>
+<h4>Données : saisie, modification, structure</h4>
+<p>Rien n’est envoyé ni enregistré : tout vit en mémoire dans la page et disparaît au rechargement. Chaque champ modifié met à jour l’état puis redessine le graphique (avec un délai de 250 ms).</p>
+<pre>IND = [{k:"PIB", o:"max", custom?:true}, …]   // catalogue des indicateurs
+S = {
+  countries: ["Pays A","Pays B"],
+  inds: ["PIB","Inflation",…],            // indicateurs cochés
+  raw: { "PIB": ["3030","27360"], … }     // texte saisi, un tableau par indicateur
+}
+valid = { countries, inds, vals:{ "PIB":{"Pays A":3030,…} } }</pre>
+<p>Les valeurs saisies (<code>S.raw</code>) sont validées (virgule acceptée, toutes les cases remplies, noms uniques, au moins 3 indicateurs et 2 pays) pour produire <code>valid</code>, seule structure utilisée pour tracer. Un indicateur ajouté entre dans <code>IND</code> avec son objectif (max ou min).</p>
+<h4>Gestion des axes</h4>
+<p>Chaque indicateur est un axe du radar, gradué de 0 (centre) à 1 (bord). Pour un indicateur, l’échelle va de <code>min − 10 %</code> de l’écart à <code>max + 10 %</code> de l’écart entre les pays (fonction <code>pos</code>), pour que les extrêmes ne collent ni au centre ni au bord. Si l’objectif est « minimiser », la position est inversée (1 − p) : plus loin du centre reste toujours « meilleur ». Les valeurs réelles s’affichent au survol.</p>
+<h4>Score et bilan</h4>
+<p>Le score d’un pays est la somme, sur les indicateurs choisis, de la valeur normalisée min-max (0 à 1, inversée si « minimiser ») ; les pays sont triés par score décroissant.</p>
+<h4>Export</h4>
+<p>Le bloc du bilan est capturé en image avec <b>html2canvas</b>, placé dans un PDF A4 par <b>jsPDF</b>, puis enregistré via la fonction de téléchargement de la page (<code>claude.use("downloads")</code>). Hors de cet environnement, le bouton affiche un message si cette fonction est indisponible.</p>
+</details>
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
+const BASE=["PIB","Inflation","Chômage","Balance commerciale"];
 const IND=[
 {k:"PIB",o:"max"},{k:"Inflation",o:"min"},{k:"Chômage",o:"min"},{k:"Balance commerciale",o:"max"},
 {k:"Solde budgétaire",o:"max"},{k:"PIB par habitant",o:"max"},{k:"Parité de pouvoir d’achat",o:"max"},{k:"Taux d’intérêt",o:"min"},
 {k:"Dette publique",o:"min"},{k:"Taux de croissance",o:"max"},{k:"Indice de développement humain",o:"max"},{k:"Score RSF",o:"max"}];
 const OBJ=Object.fromEntries(IND.map(i=>[i.k,i.o]));
 const PAL=["#2b5fd9","#e0592a","#2a9d6f","#b8409b","#d9a21b","#2fa7c9","#7a5af8","#8a8f98"];
-const EX={countries:["France","Japon","Etats-unis","Brésil"],inds:["PIB","Inflation","Chômage","Balance commerciale","Indice de développement humain","Score RSF"],vals:{
+const EX={countries:["France","Japon","Etats-unis","Brésil"],inds:[...BASE],vals:{
 "PIB":{"France":3030,"Japon":4210,"Etats-unis":27360,"Brésil":2170},
 "Inflation":{"France":5.7,"Japon":3.3,"Etats-unis":4.1,"Brésil":4.6},
 "Chômage":{"France":7.3,"Japon":2.6,"Etats-unis":3.6,"Brésil":7.8},
-"Balance commerciale":{"France":-60,"Japon":-50,"Etats-unis":-780,"Brésil":95},
-"Indice de développement humain":{"France":0.91,"Japon":0.92,"Etats-unis":0.927,"Brésil":0.76},
-"Score RSF":{"France":76,"Japon":64,"Etats-unis":65,"Brésil":64}}};
+"Balance commerciale":{"France":-60,"Japon":-50,"Etats-unis":-780,"Brésil":95}}};
 const $=id=>document.getElementById(id);
 const sign=k=>OBJ[k]==="min"?" ↓":" ↑";
 
@@ -155,14 +195,18 @@ function table(box,st){
 /* Section 2 */
 table($("exTable"),EX);
 let exCh=radar(null,$("exChart"),EX,false);
+$("tipBtn").onclick=()=>{const t=$("tip");t.hidden=!t.hidden;$("tipBtn").setAttribute("aria-expanded",String(!t.hidden))};
 
 /* Section 3 */
-const S={countries:["Pays A","Pays B"],inds:EX.inds.slice(0,4),raw:{}}; // raw[k][i] = texte saisi
+const S={countries:["Pays A","Pays B"],inds:[...BASE],raw:{}};
 let inCh=null,bCh=null,valid=null,tm;
 function ensureRaw(){S.inds.forEach(k=>{S.raw[k]=S.raw[k]||[];while(S.raw[k].length<S.countries.length)S.raw[k].push("")})}
-function chips(){const b=$("chips");b.textContent="";IND.forEach(i=>{const l=document.createElement("label"),c=document.createElement("input");c.type="checkbox";c.checked=S.inds.includes(i.k);
- c.onchange=()=>{S.inds=IND.map(x=>x.k).filter(k=>k===i.k?c.checked:S.inds.includes(k));buildIn()};
- l.append(c,document.createTextNode(i.k+sign(i.k)));b.appendChild(l)})}
+function chips(){
+ $("chipsBase").textContent="";$("chipsMore").textContent="";
+ IND.forEach(i=>{const l=document.createElement("label"),c=document.createElement("input");c.type="checkbox";c.checked=S.inds.includes(i.k);
+  c.onchange=()=>{S.inds=IND.map(x=>x.k).filter(k=>k===i.k?c.checked:S.inds.includes(k));buildIn()};
+  l.append(c,document.createTextNode(i.k+sign(i.k)));
+  (BASE.includes(i.k)||i.custom?$("chipsBase"):$("chipsMore")).appendChild(l)})}
 function buildIn(){
  ensureRaw();const box=$("inTable");box.textContent="";const t=document.createElement("table"),h=t.insertRow();
  ["Pays",...S.inds.map(k=>k+sign(k))].forEach(x=>{const th=document.createElement("th");th.textContent=x;h.appendChild(th)});
@@ -187,8 +231,21 @@ function update(){
  $("inChart").parentElement.hidden=false;inCh=radar(inCh,$("inChart"),valid,false);
 }
 $("addC").onclick=()=>{S.countries.push("Pays "+String.fromCharCode(65+S.countries.length%26));buildIn()};
-$("delC").onclick=()=>{if(S.countries.length>2){S.countries.pop();S.inds.forEach(k=>S.raw[k].pop());buildIn()}};
+$("delC").onclick=()=>{if(S.countries.length>2){S.countries.pop();Object.keys(S.raw).forEach(k=>S.raw[k].pop());buildIn()}};
 $("fill").onclick=()=>{S.countries=[...EX.countries];S.inds=[...EX.inds];S.raw={};EX.inds.forEach(k=>S.raw[k]=EX.countries.map(c=>String(EX.vals[k][c])));chips();buildIn()};
+
+/* Ajout d’un indicateur personnalisé */
+function openNew(show){$("newI").hidden=!show;$("niErr").textContent="";if(show){$("niName").value="";$("niName").focus()}}
+$("addI").onclick=()=>openNew($("newI").hidden);
+$("niNo").onclick=()=>openNew(false);
+function addInd(){
+ const n=$("niName").value.trim(),o=$("niObj").value;
+ if(!n){$("niErr").textContent="Donnez un nom à l’indicateur.";$("niName").focus();return}
+ if(IND.some(i=>i.k.toLowerCase()===n.toLowerCase())){$("niErr").textContent="Cet indicateur existe déjà.";$("niName").focus();return}
+ IND.push({k:n,o:o,custom:true});OBJ[n]=o;S.inds.push(n);openNew(false);chips();buildIn();
+}
+$("niOk").onclick=addInd;
+$("niName").onkeydown=e=>{if(e.key==="Enter")addInd();else if(e.key==="Escape")openNew(false)};
 
 /* Section 4 */
 $("toBilan").onclick=()=>{
