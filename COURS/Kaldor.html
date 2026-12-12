@@ -37,7 +37,7 @@ button.sec{background:transparent;color:var(--acc)}button:disabled{opacity:.45;c
 .chips label{display:flex;gap:6px;align-items:flex-start}
 .more{margin:4px 0 12px}.more summary{cursor:pointer;color:var(--acc);font-weight:600}
 .newI{display:flex;flex-wrap:wrap;gap:8px;align-items:end;background:var(--accbg);border-radius:12px;padding:12px;margin:8px 0}
-.newI label{font-size:.85rem;color:var(--mut);display:block}.newI div{flex:1;min-width:160px}
+.newI label{font-size:.85rem;color:var(--mut);display:block}.newI div{flex:1;min-width:160px}.newI[hidden]{display:none}
 .cv{position:relative;height:380px}
 .note{color:var(--mut);font-size:.85rem}
 .tip{background:var(--accbg);border-radius:12px;padding:10px 14px;margin:10px 0;font-size:.9rem}
@@ -90,18 +90,19 @@ code,pre{background:var(--accbg);border-radius:6px;font-size:.85rem}code{padding
 <section id="s3">
 <h2><span class="num">3</span>À vous de jouer</h2>
 <p class="sub">Choisissez les indicateurs, ajoutez vos pays et saisissez vos valeurs : le graphique se met à jour automatiquement.</p>
+<div class="row" style="align-items:center"><label for="noun">Élément à comparer :</label><input type="text" id="noun" value="Pays" maxlength="30" style="max-width:220px"></div>
 <div class="chips" id="chipsBase"></div>
-<details class="more"><summary>Enrichir les indicateurs</summary><div class="chips" id="chipsMore"></div></details>
-<div class="row"><button class="sec" id="addI">+ Ajouter un indicateur</button></div>
+<details class="more"><summary>Suggestion d’autres indicateurs</summary><div class="chips" id="chipsMore"></div></details>
+<div class="row"><button class="sec" id="addI">+ Créer un indicateur</button></div>
 <div class="newI" id="newI" hidden>
 <div><label for="niName">Nom de l’indicateur</label><input type="text" id="niName" maxlength="40" placeholder="ex. Taux d’épargne"></div>
 <div><label for="niObj">Objectif</label><select id="niObj"><option value="max">Maximiser (plus c’est grand, mieux c’est)</option><option value="min">Minimiser (plus c’est petit, mieux c’est)</option></select></div>
-<button id="niOk">Ajouter</button><button class="sec" id="niNo">Annuler</button>
+<button id="niOk">Ajouter</button>
 <span class="note" id="niErr" style="width:100%"></span>
 </div>
 <div class="row">
-<button class="sec" id="addC">+ Ajouter un pays</button>
-<button class="sec" id="delC">− Retirer le dernier</button>
+<button class="sec" id="addC">+ Ajouter une ligne</button>
+<button class="sec" id="delC">− Retirer la dernière ligne</button>
 <button class="sec" id="fill">Pré-remplir avec l’exemple</button>
 </div>
 <div class="wrap" id="inTable"></div>
@@ -119,10 +120,11 @@ code,pre{background:var(--accbg);border-radius:6px;font-size:.85rem}code{padding
 <p class="note" id="bDate" style="margin:0 0 14px"></p>
 <div class="g2">
 <div class="cv" style="height:360px"><canvas id="bChart"></canvas></div>
-<div><b>Classement des pays</b><ol class="rk" id="rank" style="margin-top:12px"></ol></div>
+<div><b id="rkT">Classement des pays</b><ol class="rk" id="rank" style="margin-top:12px"></ol><p class="note" id="wNote"></p></div>
 </div>
 <div class="wrap" id="bTable" style="margin-top:18px"></div>
 </div>
+<details class="more" id="wBox" hidden><summary>Modifier les poids des indicateurs</summary><p class="note">Poids initial : 1 pour tous. Un poids plus élevé donne plus d’importance à l’indicateur dans le score ; 0 l’ignore. Le radar ne change pas.</p><div class="chips" id="wList"></div><button class="sec" id="wReset">Réinitialiser les poids</button></details>
 <div class="row"><button id="dl" disabled>Télécharger le bilan</button></div>
 <p class="note" id="dlMsg"></p>
 </section>
@@ -144,7 +146,7 @@ valid = { countries, inds, vals:{ "PIB":{"Pays A":3030,…} } }</pre>
 <h4>Gestion des axes</h4>
 <p>Chaque indicateur est un axe du radar, gradué de 0 (centre) à 1 (bord). Pour un indicateur, l’échelle va de <code>min − 10 %</code> de l’écart à <code>max + 10 %</code> de l’écart entre les pays (fonction <code>pos</code>), pour que les extrêmes ne collent ni au centre ni au bord. Si l’objectif est « minimiser », la position est inversée (1 − p) : plus loin du centre reste toujours « meilleur ». Les valeurs réelles s’affichent au survol.</p>
 <h4>Score et bilan</h4>
-<p>Le score d’un pays est la somme, sur les indicateurs choisis, de la valeur normalisée min-max (0 à 1, inversée si « minimiser ») ; les pays sont triés par score décroissant.</p>
+<p>Le score d’un pays est la somme, sur les indicateurs choisis, de la valeur normalisée min-max (0 à 1, inversée si « minimiser »), multipliée par le poids de l’indicateur (1 par défaut, modifiable en section 4 via l’objet <code>W</code>) ; les pays sont triés par score décroissant.</p>
 <h4>Export</h4>
 <p>Le bloc du bilan est capturé en image avec <b>html2canvas</b>, placé dans un PDF A4 par <b>jsPDF</b>, puis enregistré via la fonction de téléchargement de la page (<code>claude.use("downloads")</code>). Hors de cet environnement, le bouton affiche un message si cette fonction est indisponible.</p>
 </details>
@@ -171,7 +173,7 @@ const sign=k=>OBJ[k]==="min"?" ↓":" ↑";
 
 function stats(st,k){const v=st.countries.map(c=>st.vals[k][c]);const mn=Math.min(...v),mx=Math.max(...v);return{mn,mx,e:mx-mn}}
 function pos(st,k,c){const {mn,e}=stats(st,k);if(!e)return .5;const p=(st.vals[k][c]-(mn-.1*e))/(1.2*e);return OBJ[k]==="min"?1-p:p}
-function scores(st){const s={};st.countries.forEach(c=>{s[c]=st.inds.reduce((t,k)=>{const {mn,e}=stats(st,k);if(!e)return t+1;const n=(st.vals[k][c]-mn)/e;return t+(OBJ[k]==="min"?1-n:n)},0)});
+function scores(st){const s={};st.countries.forEach(c=>{s[c]=st.inds.reduce((t,k)=>{const {mn,e}=stats(st,k);if(!e)return t+wt(k);const n=(st.vals[k][c]-mn)/e;return t+wt(k)*(OBJ[k]==="min"?1-n:n)},0)});
 return Object.entries(s).sort((a,b)=>b[1]-a[1])}
 
 function radar(old,canvas,st,light){
@@ -187,7 +189,7 @@ function radar(old,canvas,st,light){
 function fmt(v){return Number.isInteger(v)?String(v):String(+v.toFixed(3))}
 function table(box,st){
  box.textContent="";const t=document.createElement("table");const h=t.insertRow();
- ["Pays",...st.inds.map(k=>k+sign(k))].forEach(x=>{const th=document.createElement("th");th.textContent=x;h.appendChild(th)});
+ [st.noun||"Pays",...st.inds.map(k=>k+sign(k))].forEach(x=>{const th=document.createElement("th");th.textContent=x;h.appendChild(th)});
  st.countries.forEach(c=>{const r=t.insertRow();r.insertCell().textContent=c;st.inds.forEach(k=>{r.insertCell().textContent=fmt(st.vals[k][c])})});
  box.appendChild(t);
 }
@@ -198,7 +200,8 @@ let exCh=radar(null,$("exChart"),EX,false);
 $("tipBtn").onclick=()=>{const t=$("tip");t.hidden=!t.hidden;$("tipBtn").setAttribute("aria-expanded",String(!t.hidden))};
 
 /* Section 3 */
-const S={countries:["Pays A","Pays B"],inds:[...BASE],raw:{}};
+const S={noun:"Pays",countries:["Pays A","Pays B"],inds:[...BASE],raw:{}};
+const nn=()=>S.noun.trim()||"Élément";
 let inCh=null,bCh=null,valid=null,tm;
 function ensureRaw(){S.inds.forEach(k=>{S.raw[k]=S.raw[k]||[];while(S.raw[k].length<S.countries.length)S.raw[k].push("")})}
 function chips(){
@@ -209,8 +212,8 @@ function chips(){
   (BASE.includes(i.k)||i.custom?$("chipsBase"):$("chipsMore")).appendChild(l)})}
 function buildIn(){
  ensureRaw();const box=$("inTable");box.textContent="";const t=document.createElement("table"),h=t.insertRow();
- ["Pays",...S.inds.map(k=>k+sign(k))].forEach(x=>{const th=document.createElement("th");th.textContent=x;h.appendChild(th)});
- S.countries.forEach((c,r)=>{const tr=t.insertRow(),n=document.createElement("input");n.type="text";n.value=c;n.setAttribute("aria-label","Nom du pays");
+ [nn(),...S.inds.map(k=>k+sign(k))].forEach(x=>{const th=document.createElement("th");th.textContent=x;h.appendChild(th)});
+ S.countries.forEach((c,r)=>{const tr=t.insertRow(),n=document.createElement("input");n.type="text";n.value=c;n.setAttribute("aria-label",nn());
   n.oninput=()=>{S.countries[r]=n.value;sched()};tr.insertCell().appendChild(n);
   S.inds.forEach(k=>{const i=document.createElement("input");i.type="number";i.step="any";i.value=S.raw[k][r];i.setAttribute("aria-label",k+" – "+c);
    i.oninput=()=>{S.raw[k][r]=i.value;sched()};tr.insertCell().appendChild(i)})});
@@ -220,24 +223,24 @@ function sched(){clearTimeout(tm);tm=setTimeout(update,250)}
 function update(){
  const names=S.countries.map(c=>c.trim());let err="";
  if(S.inds.length<3)err="Choisissez au moins 3 indicateurs pour obtenir un radar.";
- else if(names.some(n=>!n))err="Donnez un nom à chaque pays.";
- else if(new Set(names).size<names.length)err="Les noms de pays doivent être différents.";
- else if(S.countries.length<2)err="Ajoutez au moins 2 pays.";
+ else if(names.some(n=>!n))err="Donnez un nom à chaque ligne ("+nn().toLowerCase()+").";
+ else if(new Set(names).size<names.length)err="Les noms doivent être différents.";
+ else if(S.countries.length<2)err="Ajoutez au moins 2 lignes.";
  const vals={};
  if(!err){for(const k of S.inds){vals[k]={};for(let r=0;r<names.length;r++){const x=String(S.raw[k][r]).trim().replace(",",".");const v=parseFloat(x);if(x===""||!isFinite(v)){err="Il manque des valeurs : le graphique apparaît quand toutes les cases sont remplies.";break}vals[k][names[r]]=v}if(err)break}}
  $("toBilan").disabled=!!err;$("inMsg").hidden=!err;$("inMsg").textContent=err;
  if(err){valid=null;if(inCh){inCh.destroy();inCh=null}$("inChart").parentElement.hidden=true;return}
- valid={countries:names,inds:[...S.inds],vals};
+ valid={noun:nn(),countries:names,inds:[...S.inds],vals};
  $("inChart").parentElement.hidden=false;inCh=radar(inCh,$("inChart"),valid,false);
 }
-$("addC").onclick=()=>{S.countries.push("Pays "+String.fromCharCode(65+S.countries.length%26));buildIn()};
+$("addC").onclick=()=>{S.countries.push(nn()+" "+String.fromCharCode(65+S.countries.length%26));buildIn()};
 $("delC").onclick=()=>{if(S.countries.length>2){S.countries.pop();Object.keys(S.raw).forEach(k=>S.raw[k].pop());buildIn()}};
-$("fill").onclick=()=>{S.countries=[...EX.countries];S.inds=[...EX.inds];S.raw={};EX.inds.forEach(k=>S.raw[k]=EX.countries.map(c=>String(EX.vals[k][c])));chips();buildIn()};
+$("fill").onclick=()=>{S.noun="Pays";$("noun").value="Pays";S.countries=[...EX.countries];S.inds=[...EX.inds];S.raw={};EX.inds.forEach(k=>S.raw[k]=EX.countries.map(c=>String(EX.vals[k][c])));chips();buildIn()};
 
 /* Ajout d’un indicateur personnalisé */
 function openNew(show){$("newI").hidden=!show;$("niErr").textContent="";if(show){$("niName").value="";$("niName").focus()}}
 $("addI").onclick=()=>openNew($("newI").hidden);
-$("niNo").onclick=()=>openNew(false);
+$("noun").oninput=()=>{S.noun=$("noun").value;buildIn()};
 function addInd(){
  const n=$("niName").value.trim(),o=$("niObj").value;
  if(!n){$("niErr").textContent="Donnez un nom à l’indicateur.";$("niName").focus();return}
@@ -248,15 +251,20 @@ $("niOk").onclick=addInd;
 $("niName").onkeydown=e=>{if(e.key==="Enter")addInd();else if(e.key==="Escape")openNew(false)};
 
 /* Section 4 */
+const W={};const wt=k=>W[k]==null?1:W[k];let BST=null;
 $("toBilan").onclick=()=>{
  if(!valid)return;const st=JSON.parse(JSON.stringify(valid));
- $("bMsg").hidden=true;$("capture").hidden=false;
+ $("bMsg").hidden=true;$("capture").hidden=false;$("rkT").textContent="Classement des "+st.noun.toLowerCase();
  $("bDate").textContent="Établi le "+new Date().toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"});
  bCh=radar(bCh,$("bChart"),st,true);
- const rk=scores(st),n=st.inds.length,ol=$("rank");ol.textContent="";
+ function drawRank(){const st=BST,rk=scores(st),n=st.inds.reduce((a,k)=>a+wt(k),0)||1,ol=$("rank");ol.textContent="";
+ const ch=st.inds.filter(k=>wt(k)!==1);$("wNote").textContent=ch.length?"Poids appliqués : "+st.inds.map(k=>k+" ×"+fmt(wt(k))).join(", ")+".":"Tous les indicateurs ont le même poids.";
  rk.forEach(([c,s],i)=>{const li=document.createElement("li"),p=document.createElement("span"),nm=document.createElement("span"),bar=document.createElement("span"),f=document.createElement("i"),sc=document.createElement("span");
-  p.className="p";p.textContent=i+1;nm.textContent=c;nm.style.minWidth="90px";bar.className="bar";f.style.width=(s/n*100)+"%";f.style.background=PAL[st.countries.indexOf(c)%PAL.length];bar.appendChild(f);sc.className="s";sc.textContent=s.toFixed(2)+" / "+n;
-  li.append(p,nm,bar,sc);ol.appendChild(li)});
+  p.className="p";p.textContent=i+1;nm.textContent=c;nm.style.minWidth="90px";bar.className="bar";f.style.width=(s/n*100)+"%";f.style.background=PAL[st.countries.indexOf(c)%PAL.length];bar.appendChild(f);sc.className="s";sc.textContent=s.toFixed(2)+" / "+fmt(+n.toFixed(3));
+  li.append(p,nm,bar,sc);ol.appendChild(li)})}
+ function buildW(){const b=$("wList");b.textContent="";BST.inds.forEach(k=>{const l=document.createElement("label"),i=document.createElement("input");i.type="number";i.min="0";i.step="0.5";i.value=wt(k);i.style.cssText="width:80px;margin-right:8px";i.setAttribute("aria-label","Poids : "+k);i.oninput=()=>{const v=parseFloat(String(i.value).replace(",","."));W[k]=isFinite(v)&&v>=0?v:1;drawRank()};l.append(i,document.createTextNode(k+sign(k)));b.appendChild(l)})}
+ $("wReset").onclick=()=>{BST.inds.forEach(k=>delete W[k]);buildW();drawRank()};
+ BST=st;buildW();drawRank();$("wBox").hidden=false;
  table($("bTable"),st);$("dl").disabled=false;$("s4").scrollIntoView();
 };
 let dlc=null;
