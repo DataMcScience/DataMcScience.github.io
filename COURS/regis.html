@@ -170,6 +170,7 @@
   let items = [];
   let nextIndex = 0;
   let isPlaying = false;
+  let playingIndex = -1;
 
   // ─── 1 · GÉNÈSE ───────────────────────────────────────────────
   dropZone.addEventListener('click', () => fileInput.click());
@@ -200,6 +201,7 @@
 
       // État "déjà lu"
       if (i < nextIndex) li.classList.add('played');
+      if (isPlaying && i === playingIndex) li.classList.add('playing');
 
       const num = document.createElement('span');
       num.className = 'num';
@@ -267,7 +269,7 @@
   function updateButton() {
     btnLecture.classList.remove('blinking', 'rewind');
     if (isPlaying) {
-      btnLecture.textContent = '⏸ En cours';
+      btnLecture.textContent = '⏭ Suivant';
       btnLecture.classList.add('blinking');
       btnLecture.disabled = false;
     } else if (items.length > 0 && nextIndex >= items.length) {
@@ -281,9 +283,19 @@
   }
 
   btnLecture.addEventListener('click', () => {
-    if (isPlaying) return; // ne rien faire si en cours
+    if (items.length === 0) return;
 
-    if (nextIndex >= items.length && items.length > 0) {
+    if (isPlaying) {
+      // Lecture en cours : on l'arrête, la file avance de 1 et le suivant démarre
+      player.pause();
+      isPlaying = false;
+      playingIndex = -1;
+      if (nextIndex >= items.length) {
+        statusEl.textContent = 'File terminée';
+        render();
+        return;
+      }
+    } else if (nextIndex >= items.length) {
       // Rembobiner
       nextIndex = 0;
       statusEl.textContent = 'File rembobinée – prête pour lecture';
@@ -291,7 +303,6 @@
       return;
     }
 
-    if (items.length === 0) return;
     const item = items[nextIndex];
     playItem(item, nextIndex);
     nextIndex++;
@@ -302,11 +313,14 @@
     player.src = item.url;
     player.play();
     isPlaying = true;
+    playingIndex = index;
     statusEl.textContent = `Lecture : ${item.name}`;
     highlight(index);
     updateButton();
+    // Pas d'enchaînement automatique : à la fin, on attend le prochain clic
     player.onended = () => {
       isPlaying = false;
+      playingIndex = -1;
       statusEl.textContent = nextIndex >= items.length ? 'File terminée' : 'Terminé – en attente du prochain lancement';
       unhighlight();
       render();
@@ -317,11 +331,13 @@
     player.src = item.url;
     player.play();
     isPlaying = true;
+    playingIndex = index;
     statusEl.textContent = `Aperçu : ${item.name}`;
     highlight(index);
     updateButton();
     player.onended = () => {
       isPlaying = false;
+      playingIndex = -1;
       statusEl.textContent = 'Aperçu terminé';
       unhighlight();
       updateButton();
@@ -384,7 +400,7 @@
       function updateButton() {
         btnLecture.classList.remove('blinking', 'rewind');
         if (isPlaying) {
-          btnLecture.textContent = '⏸ En cours';
+          btnLecture.textContent = '⏭ Suivant';
           btnLecture.classList.add('blinking');
           btnLecture.disabled = false;
         } else if (urls.length > 0 && nextIndex >= urls.length) {
@@ -404,14 +420,25 @@
       }
 
       btnLecture.addEventListener('click', () => {
-        if (isPlaying) return;
         if (urls.length === 0) return;
-        if (nextIndex >= urls.length) {
+
+        if (isPlaying) {
+          // Lecture en cours : on l'arrête, la file avance de 1 et le suivant démarre
+          player.pause();
+          isPlaying = false;
+          clearPlaying();
+          if (nextIndex >= urls.length) {
+            statusEl.textContent = 'File terminée';
+            refresh(); updateButton();
+            return;
+          }
+        } else if (nextIndex >= urls.length) {
           nextIndex = 0;
           statusEl.textContent = 'File rembobinée';
           refresh(); updateButton();
           return;
         }
+
         const idx = nextIndex;
         player.src = urls[idx];
         player.play();
@@ -421,6 +448,7 @@
         if (queueEl.children[idx]) queueEl.children[idx].classList.add('playing');
         nextIndex++;
         refresh(); updateButton();
+        // Pas d'enchaînement automatique : à la fin, on attend le prochain clic
         player.onended = () => {
           isPlaying = false;
           statusEl.textContent = nextIndex >= urls.length ? 'File terminée' : 'Terminé – en attente';
