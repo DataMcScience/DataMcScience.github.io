@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Régis – File Audio</title>
+<title>Rég!s – File Audio</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0f1117; color: #e2e8f0; min-height: 100vh; padding: 2rem; }
@@ -41,6 +41,8 @@
   .queue-item.playing { background: #1a3a4a; border-left: 3px solid #38bdf8; }
   .queue-item.played { opacity: 0.45; }
   .queue-item.played .name { text-decoration: line-through; }
+  .queue-item.playing { opacity: 1; }
+  .queue-item.playing .name { text-decoration: none; }
 
   .queue-item .num { min-width: 1.5rem; text-align: center; color: #475569; font-size: 0.85rem; }
   .queue-item .name { flex: 1; font-size: 0.92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -122,7 +124,7 @@
 </head>
 <body>
 
-<h1>🎧 Régis – File Audio</h1>
+<h1>🎧 Rég!s – File Audio</h1>
 
 <!-- 1 : GÉNÈSE -->
 <div class="section">
@@ -186,7 +188,7 @@
   function addFiles(fileList) {
     for (const f of fileList) {
       if (!f.type.startsWith('audio/')) continue;
-      items.push({ id: Date.now() + Math.random(), name: f.name.replace(/\.[^.]+$/, ''), url: URL.createObjectURL(f) });
+      items.push({ id: Date.now() + Math.random(), name: f.name.replace(/\.[^.]+$/, ''), file: f, url: URL.createObjectURL(f) });
     }
     render();
   }
@@ -354,48 +356,60 @@
   }
 
   // ─── 4 · EXPORT ───────────────────────────────────────────────
-  btnExport.addEventListener('click', () => {
+  // L'export est un fichier HTML autonome : les audios y sont embarqués (base64),
+  // dans l'ordre de la file. Il fonctionne tel quel sur n'importe quel appareil,
+  // sans rien réimporter, et s'ouvre avec la file à l'état initial.
+  function fileToBase64(file) {
+    return new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => { const res = r.result; resolve(res.slice(res.indexOf(',') + 1)); };
+      r.onerror = () => reject(r.error);
+      r.readAsDataURL(file);
+    });
+  }
+
+  btnExport.addEventListener('click', async () => {
     if (items.length === 0) { alert('La file est vide.'); return; }
     const title = prompt('Nom de l\'export :', 'Export Génèse');
     if (title === null) return;
     const exportTitle = title.trim() || 'Export Génèse';
 
-    // Balises construites par morceaux : jamais de "script" littéral dans le code
-    // (idem pour toutes les balises fermantes : certains navigateurs/éditeurs
-    //  coupent la page dès qu'ils voient une balise fermante html ou body dans le code)
+    const totalBytes = items.reduce((n, it) => n + it.file.size, 0);
+    const totalMo = Math.round(totalBytes / 1048576);
+    if (totalBytes > 300 * 1048576 &&
+        !confirm('Les audios pèsent ' + totalMo + ' Mo : le fichier exporté fera environ ' +
+                 Math.round(totalMo * 1.34) + ' Mo et peut être lent à générer ou à ouvrir. Continuer ?')) return;
+
+    // Balises construites par morceaux : jamais de balise fermante littérale dans le code
+    // (certains navigateurs/éditeurs coupent la page dès qu'ils en voient une dans un script)
     const LT = '<';
     const open  = t => LT + t + '>';
     const close = t => LT + '/' + t + '>';
-    const S_OPEN  = open('script');
-    const S_CLOSE = close('script');
-
-    const listHtml = items.map((item, i) =>
-      LT + 'li class="queue-item' + (i < nextIndex ? ' played' : '') + '">' +
-        LT + 'span class="num">' + (i + 1) + close('span') +
-        LT + 'span class="name">' + escapeHtml(item.name) + close('span') +
-      close('li')
-    ).join('\n');
 
     // Script de la page exportée, écrit comme une vraie fonction
-    function exportedScript(names, startIndex) {
+    function exportedScript() {
       const queueEl    = document.getElementById('queue');
       const player     = document.getElementById('player');
       const btnLecture = document.getElementById('btnLecture');
       const statusEl   = document.getElementById('status');
-      let urls = [];
-      let nextIndex = startIndex;
-      let isPlaying = false;
+      const dataEls    = Array.from(document.querySelectorAll('script.audio-data'));
+      const rows       = Array.from(queueEl.children);
+      const names      = rows.map(li => li.querySelector('.name').textContent);
+      const count      = dataEls.length;
+      const cache      = [];       // URL de lecture, créée au premier besoin
+      let nextIndex    = 0;        // état initial : rien n'a été lu
+      let isPlaying    = false;
 
-      // Les fichiers audio doivent être réimportés à l'ouverture, dans l'ordre de la file
-      const input = document.createElement('input');
-      input.type = 'file'; input.accept = 'audio/*'; input.multiple = true;
-      input.style.cssText = 'display:block;margin-bottom:1rem;color:#94a3b8';
-      document.querySelector('.usage-bar').before(input);
-      input.addEventListener('change', () => {
-        urls = Array.from(input.files).map(f => URL.createObjectURL(f));
-        input.remove();
-        updateButton();
-      });
+      // Décode l'audio embarqué (base64) en URL lisible, une seule fois par piste
+      function getUrl(i) {
+        if (cache[i]) return cache[i];
+        const bin = atob(dataEls[i].textContent.trim());
+        const bytes = new Uint8Array(bin.length);
+        for (let k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k);
+        cache[i] = URL.createObjectURL(new Blob([bytes], { type: dataEls[i].dataset.mime || 'audio/mpeg' }));
+        dataEls[i].textContent = '';   // libère la mémoire
+        return cache[i];
+      }
 
       function updateButton() {
         btnLecture.classList.remove('blinking', 'rewind');
@@ -403,55 +417,55 @@
           btnLecture.textContent = '⏭ Suivant';
           btnLecture.classList.add('blinking');
           btnLecture.disabled = false;
-        } else if (urls.length > 0 && nextIndex >= urls.length) {
+        } else if (count > 0 && nextIndex >= count) {
           btnLecture.textContent = '⏪ Rembobiner la file';
           btnLecture.classList.add('rewind');
           btnLecture.disabled = false;
         } else {
           btnLecture.textContent = '▶ Lecture';
-          btnLecture.disabled = urls.length === 0;
+          btnLecture.disabled = count === 0;
         }
       }
       function refresh() {
-        Array.from(queueEl.children).forEach((el, i) => el.classList.toggle('played', i < nextIndex));
+        rows.forEach((el, i) => el.classList.toggle('played', i < nextIndex));
       }
       function clearPlaying() {
-        queueEl.querySelectorAll('.playing').forEach(el => el.classList.remove('playing'));
+        rows.forEach(el => el.classList.remove('playing'));
       }
 
       btnLecture.addEventListener('click', () => {
-        if (urls.length === 0) return;
+        if (count === 0) return;
 
         if (isPlaying) {
           // Lecture en cours : on l'arrête, la file avance de 1 et le suivant démarre
           player.pause();
           isPlaying = false;
           clearPlaying();
-          if (nextIndex >= urls.length) {
+          if (nextIndex >= count) {
             statusEl.textContent = 'File terminée';
             refresh(); updateButton();
             return;
           }
-        } else if (nextIndex >= urls.length) {
+        } else if (nextIndex >= count) {
           nextIndex = 0;
-          statusEl.textContent = 'File rembobinée';
+          statusEl.textContent = 'File rembobinée – prête pour lecture';
           refresh(); updateButton();
           return;
         }
 
         const idx = nextIndex;
-        player.src = urls[idx];
+        player.src = getUrl(idx);
         player.play();
         isPlaying = true;
         statusEl.textContent = 'Lecture : ' + names[idx];
         clearPlaying();
-        if (queueEl.children[idx]) queueEl.children[idx].classList.add('playing');
+        rows[idx].classList.add('playing');
         nextIndex++;
         refresh(); updateButton();
         // Pas d'enchaînement automatique : à la fin, on attend le prochain clic
         player.onended = () => {
           isPlaying = false;
-          statusEl.textContent = nextIndex >= urls.length ? 'File terminée' : 'Terminé – en attente';
+          statusEl.textContent = nextIndex >= count ? 'File terminée' : 'Terminé – en attente du prochain lancement';
           clearPlaying(); refresh(); updateButton();
         };
       });
@@ -470,6 +484,8 @@
       '.queue-item{display:flex;align-items:center;gap:.6rem;background:#1e293b;border-radius:8px;padding:.6rem .8rem;margin-bottom:.5rem;transition:opacity .3s}',
       '.queue-item.played{opacity:.45}',
       '.queue-item.played .name{text-decoration:line-through}',
+      '.queue-item.playing{opacity:1}',
+      '.queue-item.playing .name{text-decoration:none}',
       '.queue-item.playing{background:#1a3a4a;border-left:3px solid #38bdf8}',
       '.num{min-width:1.5rem;text-align:center;color:#475569;font-size:.85rem}',
       '.name{flex:1;font-size:.92rem}',
@@ -483,8 +499,22 @@
       '@keyframes blink{0%,100%{opacity:1}50%{opacity:.4}}'
     ].join('\n');
 
-    const names = items.map(i => i.name);
-    const body =
+    // Liste de la page exportée : toujours à l'état initial (aucun élément « déjà lu »)
+    const listHtml = items.map((item, i) =>
+      LT + 'li class="queue-item">' +
+        LT + 'span class="num">' + (i + 1) + close('span') +
+        LT + 'span class="name">' + escapeHtml(item.name) + close('span') +
+      close('li')
+    ).join('\n');
+
+    const head =
+      LT + '!DOCTYPE html>' +
+      LT + 'html lang="fr">' + open('head') +
+      LT + 'meta charset="UTF-8">' +
+      LT + 'meta name="viewport" content="width=device-width, initial-scale=1.0">' +
+      open('title') + escapeHtml(exportTitle) + close('title') +
+      open('style') + css + close('style') + close('head') +
+      open('body') +
       open('h1') + '🎧 ' + escapeHtml(exportTitle) + close('h1') +
       LT + 'div class="section">' + open('h2') + '2 · Structure' + close('h2') +
         LT + 'ul class="queue" id="queue">' + listHtml + close('ul') + close('div') +
@@ -493,27 +523,38 @@
           LT + 'button class="btn-lecture" id="btnLecture">▶ Lecture' + close('button') +
           LT + 'span class="status" id="status">En attente…' + close('span') +
         close('div') + close('div') +
-      LT + 'audio id="player" hidden>' + close('audio') +
-      S_OPEN +
-        '(' + exportedScript.toString() + ')(' +
-        JSON.stringify(names).replace(/</g, '\\u003c') + ',' + nextIndex + ');' +
-      S_CLOSE;
+      LT + 'audio id="player" hidden>' + close('audio') + '\n';
 
-    const exportedHtml =
-      LT + '!DOCTYPE html>' +
-      LT + 'html lang="fr">' + open('head') +
-      LT + 'meta charset="UTF-8">' +
-      LT + 'meta name="viewport" content="width=device-width, initial-scale=1.0">' +
-      open('title') + escapeHtml(exportTitle) + close('title') +
-      open('style') + css + close('style') + close('head') +
-      open('body') + body + close('body') + close('html');
+    const tail =
+      open('script') + '(' + exportedScript.toString() + ')();' + close('script') +
+      close('body') + close('html');
 
-    const blob = new Blob([exportedHtml], { type: 'text/html' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = (exportTitle.replace(/[^a-zA-Z0-9_\-àâäéèêëîïôöùûüç ]/g, '') || 'export') + '.html';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    // Génération : un audio après l'autre, pour ne pas saturer la mémoire
+    btnExport.disabled = true;
+    const label = btnExport.textContent;
+    try {
+      const audioParts = [];
+      for (let i = 0; i < items.length; i++) {
+        btnExport.textContent = '⏳ Préparation ' + (i + 1) + '/' + items.length + '…';
+        const b64 = await fileToBase64(items[i].file);
+        audioParts.push(
+          LT + 'script type="application/octet-stream" class="audio-data" data-mime="' +
+          escapeHtml(items[i].file.type || 'audio/mpeg') + '">' + b64 + close('script') + '\n'
+        );
+      }
+      const blob = new Blob([head, ...audioParts, tail], { type: 'text/html' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = (exportTitle.replace(/[^a-zA-Z0-9_\-àâäéèêëîïôöùûüç ]/g, '') || 'export') + '.html';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    } catch (err) {
+      alert('L\'export a échoué (fichiers trop volumineux ?). Essayez avec moins d\'audios.');
+      console.error(err);
+    } finally {
+      btnExport.disabled = false;
+      btnExport.textContent = label;
+    }
   });
 
   function escapeHtml(s) {
