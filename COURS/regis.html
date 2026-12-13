@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Régis – File Audio</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0f1117; color: #e2e8f0; min-height: 100vh; padding: 2rem; }
+  h1 { font-size: 1.6rem; margin-bottom: 1.5rem; color: #94a3b8; }
+  h2 { font-size: 1.1rem; margin-bottom: 0.8rem; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; }
+
+  .section { margin-bottom: 2rem; }
+
+  /* Drop zone */
+  .drop-zone {
+    border: 2px dashed #334155;
+    border-radius: 12px;
+    padding: 2.5rem;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+  }
+  .drop-zone.dragover { border-color: #38bdf8; background: rgba(56,189,248,0.05); }
+  .drop-zone p { color: #64748b; font-size: 0.95rem; }
+  .drop-zone .icon { font-size: 2rem; margin-bottom: 0.5rem; }
+
+  /* Queue list */
+  .queue { list-style: none; }
+  .queue-item {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    background: #1e293b;
+    border-radius: 8px;
+    padding: 0.6rem 0.8rem;
+    margin-bottom: 0.5rem;
+    transition: background 0.15s, opacity 0.3s;
+  }
+  .queue-item:hover { background: #253347; }
+  .queue-item.playing { background: #1a3a4a; border-left: 3px solid #38bdf8; }
+  .queue-item.played { opacity: 0.45; }
+  .queue-item.played .name { text-decoration: line-through; }
+
+  .queue-item .num { min-width: 1.5rem; text-align: center; color: #475569; font-size: 0.85rem; }
+  .queue-item .name { flex: 1; font-size: 0.92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .queue-item .name input {
+    width: 100%;
+    background: #0f1117;
+    border: 1px solid #38bdf8;
+    border-radius: 4px;
+    color: #e2e8f0;
+    padding: 0.2rem 0.4rem;
+    font-size: 0.92rem;
+  }
+
+  .btn {
+    border: none;
+    border-radius: 6px;
+    padding: 0.35rem 0.6rem;
+    cursor: pointer;
+    font-size: 0.85rem;
+    background: #334155;
+    color: #e2e8f0;
+    transition: background 0.15s;
+  }
+  .btn:hover { background: #475569; }
+  .btn-play { background: #1e40af; }
+  .btn-play:hover { background: #2563eb; }
+  .btn-del { background: #7f1d1d; }
+  .btn-del:hover { background: #991b1b; }
+  .btn-arrow { padding: 0.2rem 0.4rem; font-size: 0.75rem; }
+  .btn-arrow:disabled { opacity: 0.3; cursor: default; }
+
+  /* Usage section */
+  .usage-bar {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    background: #1e293b;
+    border-radius: 10px;
+    padding: 1rem 1.2rem;
+  }
+  .btn-lecture {
+    background: #065f46;
+    color: #fff;
+    font-size: 1rem;
+    padding: 0.6rem 1.5rem;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    transition: background 0.15s;
+    min-width: 180px;
+  }
+  .btn-lecture:hover { background: #047857; }
+  .btn-lecture:disabled { background: #334155; cursor: default; opacity: 0.5; }
+  .btn-lecture.blinking { animation: blink 1s infinite; }
+  .btn-lecture.rewind { background: #7c3aed; }
+  .btn-lecture.rewind:hover { background: #6d28d9; }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  .status { font-size: 0.9rem; color: #94a3b8; }
+
+  /* Export section */
+  .export-section { margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid #1e293b; }
+  .btn-export {
+    background: #334155;
+    color: #e2e8f0;
+    font-size: 0.95rem;
+    padding: 0.6rem 1.2rem;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .btn-export:hover { background: #475569; }
+</style>
+</head>
+<body>
+
+<h1>🎧 Régis – File Audio</h1>
+
+<!-- 1 : GÉNÈSE -->
+<div class="section">
+  <h2>1 · Génèse</h2>
+  <div class="drop-zone" id="dropZone">
+    <div class="icon">📂</div>
+    <p>Glissez-déposez vos fichiers audio ici<br>ou cliquez pour parcourir</p>
+    <input type="file" id="fileInput" accept="audio/*" multiple hidden>
+  </div>
+</div>
+
+<!-- 2 : STRUCTURE -->
+<div class="section">
+  <h2>2 · Structure</h2>
+  <ul class="queue" id="queue"></ul>
+</div>
+
+<!-- 3 : USAGE -->
+<div class="section">
+  <h2>3 · Usage</h2>
+  <div class="usage-bar">
+    <button class="btn-lecture" id="btnLecture" disabled>▶ Lecture</button>
+    <span class="status" id="status">En attente…</span>
+  </div>
+</div>
+
+<!-- 4 : EXPORT -->
+<div class="export-section">
+  <h2>4 · Export</h2>
+  <button class="btn-export" id="btnExport">💾 Exporter la file (HTML)</button>
+</div>
+
+<audio id="player" hidden></audio>
+
+<script>
+(() => {
+  const dropZone   = document.getElementById('dropZone');
+  const fileInput  = document.getElementById('fileInput');
+  const queueEl    = document.getElementById('queue');
+  const player     = document.getElementById('player');
+  const btnLecture = document.getElementById('btnLecture');
+  const statusEl   = document.getElementById('status');
+  const btnExport  = document.getElementById('btnExport');
+
+  let items = [];
+  let nextIndex = 0;
+  let isPlaying = false;
+
+  // ─── 1 · GÉNÈSE ───────────────────────────────────────────────
+  dropZone.addEventListener('click', () => fileInput.click());
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('dragover');
+    addFiles(e.dataTransfer.files);
+  });
+  fileInput.addEventListener('change', () => { addFiles(fileInput.files); fileInput.value = ''; });
+
+  function addFiles(fileList) {
+    for (const f of fileList) {
+      if (!f.type.startsWith('audio/')) continue;
+      items.push({ id: Date.now() + Math.random(), name: f.name.replace(/\.[^.]+$/, ''), url: URL.createObjectURL(f) });
+    }
+    render();
+  }
+
+  // ─── 2 · STRUCTURE ────────────────────────────────────────────
+  function render() {
+    queueEl.innerHTML = '';
+    items.forEach((item, i) => {
+      const li = document.createElement('li');
+      li.className = 'queue-item';
+      li.dataset.index = i;
+
+      // État "déjà lu"
+      if (i < nextIndex) li.classList.add('played');
+
+      const num = document.createElement('span');
+      num.className = 'num';
+      num.textContent = i + 1;
+
+      const nameSpan = document.createElement('span');
+      nameSpan.className = 'name';
+      nameSpan.textContent = item.name;
+      nameSpan.title = 'Double-clic pour renommer';
+      nameSpan.addEventListener('dblclick', () => {
+        const input = document.createElement('input');
+        input.value = item.name;
+        nameSpan.textContent = '';
+        nameSpan.appendChild(input);
+        input.focus();
+        input.select();
+        const commit = () => { item.name = input.value.trim() || item.name; render(); };
+        input.addEventListener('blur', commit);
+        input.addEventListener('keydown', e => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') render(); });
+      });
+
+      const btnPlay = document.createElement('button');
+      btnPlay.className = 'btn btn-play';
+      btnPlay.textContent = '▶';
+      btnPlay.title = 'Écouter cet audio';
+      btnPlay.addEventListener('click', () => playSingle(item, i));
+
+      const btnUp = document.createElement('button');
+      btnUp.className = 'btn btn-arrow';
+      btnUp.textContent = '↑';
+      btnUp.disabled = i === 0;
+      btnUp.addEventListener('click', () => { [items[i-1], items[i]] = [items[i], items[i-1]]; nextIndex = adjustIndex(nextIndex, i, i-1); render(); });
+
+      const btnDown = document.createElement('button');
+      btnDown.className = 'btn btn-arrow';
+      btnDown.textContent = '↓';
+      btnDown.disabled = i === items.length - 1;
+      btnDown.addEventListener('click', () => { [items[i+1], items[i]] = [items[i], items[i+1]]; nextIndex = adjustIndex(nextIndex, i, i+1); render(); });
+
+      const btnDel = document.createElement('button');
+      btnDel.className = 'btn btn-del';
+      btnDel.textContent = '✕';
+      btnDel.title = 'Retirer de la file';
+      btnDel.addEventListener('click', () => {
+        URL.revokeObjectURL(item.url);
+        items.splice(i, 1);
+        if (nextIndex >= items.length) nextIndex = 0;
+        render();
+      });
+
+      li.append(num, nameSpan, btnPlay, btnUp, btnDown, btnDel);
+      queueEl.appendChild(li);
+    });
+    updateButton();
+  }
+
+  function adjustIndex(ptr, from, to) {
+    if (ptr === from) return to;
+    if (from < to && ptr > from && ptr <= to) return ptr - 1;
+    if (to < from && ptr >= to && ptr < from) return ptr + 1;
+    return ptr;
+  }
+
+  // ─── 3 · USAGE ────────────────────────────────────────────────
+  function updateButton() {
+    btnLecture.classList.remove('blinking', 'rewind');
+    if (isPlaying) {
+      btnLecture.textContent = '⏸ En cours';
+      btnLecture.classList.add('blinking');
+      btnLecture.disabled = false;
+    } else if (items.length > 0 && nextIndex >= items.length) {
+      btnLecture.textContent = '⏪ Rembobiner la file';
+      btnLecture.classList.add('rewind');
+      btnLecture.disabled = false;
+    } else {
+      btnLecture.textContent = '▶ Lecture';
+      btnLecture.disabled = items.length === 0;
+    }
+  }
+
+  btnLecture.addEventListener('click', () => {
+    if (isPlaying) return; // ne rien faire si en cours
+
+    if (nextIndex >= items.length && items.length > 0) {
+      // Rembobiner
+      nextIndex = 0;
+      statusEl.textContent = 'File rembobinée – prête pour lecture';
+      render();
+      return;
+    }
+
+    if (items.length === 0) return;
+    const item = items[nextIndex];
+    playItem(item, nextIndex);
+    nextIndex++;
+    render();
+  });
+
+  function playItem(item, index) {
+    player.src = item.url;
+    player.play();
+    isPlaying = true;
+    statusEl.textContent = `Lecture : ${item.name}`;
+    highlight(index);
+    updateButton();
+    player.onended = () => {
+      isPlaying = false;
+      statusEl.textContent = nextIndex >= items.length ? 'File terminée' : 'Terminé – en attente du prochain lancement';
+      unhighlight();
+      render();
+    };
+  }
+
+  function playSingle(item, index) {
+    player.src = item.url;
+    player.play();
+    isPlaying = true;
+    statusEl.textContent = `Aperçu : ${item.name}`;
+    highlight(index);
+    updateButton();
+    player.onended = () => {
+      isPlaying = false;
+      statusEl.textContent = 'Aperçu terminé';
+      unhighlight();
+      updateButton();
+    };
+  }
+
+  function highlight(index) {
+    unhighlight();
+    const el = queueEl.querySelector(`[data-index="${index}"]`);
+    if (el) el.classList.add('playing');
+  }
+  function unhighlight() {
+    queueEl.querySelectorAll('.playing').forEach(el => el.classList.remove('playing'));
+  }
+
+  // ─── 4 · EXPORT ───────────────────────────────────────────────
+  btnExport.addEventListener('click', () => {
+    if (items.length === 0) { alert('La file est vide.'); return; }
+    const title = prompt('Nom de l\'export :', 'Export Génèse');
+    if (title === null) return;
+    const exportTitle = title.trim() || 'Export Génèse';
+
+    // Balises construites par morceaux : jamais de "script" littéral dans le code
+    // (idem pour toutes les balises fermantes : certains navigateurs/éditeurs
+    //  coupent la page dès qu'ils voient une balise fermante html ou body dans le code)
+    const LT = '<';
+    const open  = t => LT + t + '>';
+    const close = t => LT + '/' + t + '>';
+    const S_OPEN  = open('script');
+    const S_CLOSE = close('script');
+
+    const listHtml = items.map((item, i) =>
+      LT + 'li class="queue-item' + (i < nextIndex ? ' played' : '') + '">' +
+        LT + 'span class="num">' + (i + 1) + close('span') +
+        LT + 'span class="name">' + escapeHtml(item.name) + close('span') +
+      close('li')
+    ).join('\n');
+
+    // Script de la page exportée, écrit comme une vraie fonction
+    function exportedScript(names, startIndex) {
+      const queueEl    = document.getElementById('queue');
+      const player     = document.getElementById('player');
+      const btnLecture = document.getElementById('btnLecture');
+      const statusEl   = document.getElementById('status');
+      let urls = [];
+      let nextIndex = startIndex;
+      let isPlaying = false;
+
+      // Les fichiers audio doivent être réimportés à l'ouverture, dans l'ordre de la file
+      const input = document.createElement('input');
+      input.type = 'file'; input.accept = 'audio/*'; input.multiple = true;
+      input.style.cssText = 'display:block;margin-bottom:1rem;color:#94a3b8';
+      document.querySelector('.usage-bar').before(input);
+      input.addEventListener('change', () => {
+        urls = Array.from(input.files).map(f => URL.createObjectURL(f));
+        input.remove();
+        updateButton();
+      });
+
+      function updateButton() {
+        btnLecture.classList.remove('blinking', 'rewind');
+        if (isPlaying) {
+          btnLecture.textContent = '⏸ En cours';
+          btnLecture.classList.add('blinking');
+          btnLecture.disabled = false;
+        } else if (urls.length > 0 && nextIndex >= urls.length) {
+          btnLecture.textContent = '⏪ Rembobiner la file';
+          btnLecture.classList.add('rewind');
+          btnLecture.disabled = false;
+        } else {
+          btnLecture.textContent = '▶ Lecture';
+          btnLecture.disabled = urls.length === 0;
+        }
+      }
+      function refresh() {
+        Array.from(queueEl.children).forEach((el, i) => el.classList.toggle('played', i < nextIndex));
+      }
+      function clearPlaying() {
+        queueEl.querySelectorAll('.playing').forEach(el => el.classList.remove('playing'));
+      }
+
+      btnLecture.addEventListener('click', () => {
+        if (isPlaying) return;
+        if (urls.length === 0) return;
+        if (nextIndex >= urls.length) {
+          nextIndex = 0;
+          statusEl.textContent = 'File rembobinée';
+          refresh(); updateButton();
+          return;
+        }
+        const idx = nextIndex;
+        player.src = urls[idx];
+        player.play();
+        isPlaying = true;
+        statusEl.textContent = 'Lecture : ' + names[idx];
+        clearPlaying();
+        if (queueEl.children[idx]) queueEl.children[idx].classList.add('playing');
+        nextIndex++;
+        refresh(); updateButton();
+        player.onended = () => {
+          isPlaying = false;
+          statusEl.textContent = nextIndex >= urls.length ? 'File terminée' : 'Terminé – en attente';
+          clearPlaying(); refresh(); updateButton();
+        };
+      });
+
+      refresh();
+      updateButton();
+    }
+
+    const css = [
+      '*{margin:0;padding:0;box-sizing:border-box}',
+      "body{font-family:'Segoe UI',system-ui,sans-serif;background:#0f1117;color:#e2e8f0;min-height:100vh;padding:2rem}",
+      'h1{font-size:1.6rem;margin-bottom:1.5rem;color:#94a3b8}',
+      'h2{font-size:1.1rem;margin-bottom:.8rem;color:#64748b;text-transform:uppercase;letter-spacing:.05em}',
+      '.section{margin-bottom:2rem}',
+      '.queue{list-style:none}',
+      '.queue-item{display:flex;align-items:center;gap:.6rem;background:#1e293b;border-radius:8px;padding:.6rem .8rem;margin-bottom:.5rem;transition:opacity .3s}',
+      '.queue-item.played{opacity:.45}',
+      '.queue-item.played .name{text-decoration:line-through}',
+      '.queue-item.playing{background:#1a3a4a;border-left:3px solid #38bdf8}',
+      '.num{min-width:1.5rem;text-align:center;color:#475569;font-size:.85rem}',
+      '.name{flex:1;font-size:.92rem}',
+      '.usage-bar{display:flex;align-items:center;gap:1rem;background:#1e293b;border-radius:10px;padding:1rem 1.2rem}',
+      '.btn-lecture{background:#065f46;color:#fff;font-size:1rem;padding:.6rem 1.5rem;border-radius:8px;border:none;cursor:pointer;min-width:180px}',
+      '.btn-lecture:hover{background:#047857}',
+      '.btn-lecture:disabled{background:#334155;cursor:default;opacity:.5}',
+      '.btn-lecture.blinking{animation:blink 1s infinite}',
+      '.btn-lecture.rewind{background:#7c3aed}',
+      '.status{font-size:.9rem;color:#94a3b8}',
+      '@keyframes blink{0%,100%{opacity:1}50%{opacity:.4}}'
+    ].join('\n');
+
+    const names = items.map(i => i.name);
+    const body =
+      open('h1') + '🎧 ' + escapeHtml(exportTitle) + close('h1') +
+      LT + 'div class="section">' + open('h2') + '2 · Structure' + close('h2') +
+        LT + 'ul class="queue" id="queue">' + listHtml + close('ul') + close('div') +
+      LT + 'div class="section">' + open('h2') + '3 · Usage' + close('h2') +
+        LT + 'div class="usage-bar">' +
+          LT + 'button class="btn-lecture" id="btnLecture">▶ Lecture' + close('button') +
+          LT + 'span class="status" id="status">En attente…' + close('span') +
+        close('div') + close('div') +
+      LT + 'audio id="player" hidden>' + close('audio') +
+      S_OPEN +
+        '(' + exportedScript.toString() + ')(' +
+        JSON.stringify(names).replace(/</g, '\\u003c') + ',' + nextIndex + ');' +
+      S_CLOSE;
+
+    const exportedHtml =
+      LT + '!DOCTYPE html>' +
+      LT + 'html lang="fr">' + open('head') +
+      LT + 'meta charset="UTF-8">' +
+      LT + 'meta name="viewport" content="width=device-width, initial-scale=1.0">' +
+      open('title') + escapeHtml(exportTitle) + close('title') +
+      open('style') + css + close('style') + close('head') +
+      open('body') + body + close('body') + close('html');
+
+    const blob = new Blob([exportedHtml], { type: 'text/html' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = (exportTitle.replace(/[^a-zA-Z0-9_\-àâäéèêëîïôöùûüç ]/g, '') || 'export') + '.html';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+
+  function escapeHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>
