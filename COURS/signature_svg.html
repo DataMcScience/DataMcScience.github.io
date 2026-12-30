@@ -1,0 +1,179 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Signatures</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: system-ui, -apple-system, sans-serif;
+        line-height: 1.6;
+        color: #1e293b;
+        background-color: #f8fafc;
+        margin: 0;
+        padding: 2rem 1rem;
+      }
+
+      .container {
+        max-width: 800px;
+        margin: 0 auto;
+      }
+
+      .title {
+        text-align: center;
+        margin-bottom: 1.5rem;
+      }
+
+      /* Conteneur responsive qui préserve les proportions du SVG */
+      .signature-box {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 1.5rem;
+        margin-bottom: 2rem;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
+      }
+
+      .signature-svg {
+        display: block;
+        width: 100%;       /* S'adapte à la largeur de la page */
+        max-width: 600px;  /* Limite la taille sur grand écran */
+        height: auto;      /* Conserve automatiquement les proportions du viewBox */
+        margin: 0 auto;
+        pointer-events: none;
+      }
+
+      .signature-path {
+        fill: none;
+        stroke: #1d4ed8;
+        stroke-width: 3.5;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+
+        /* Grâce à pathLength="100" dans le HTML, 100 = 100% du tracé */
+        stroke-dasharray: 100;
+        stroke-dashoffset: 100;
+        animation: animateDash 3s ease-in-out infinite;
+      }
+
+      @keyframes animateDash {
+        0% {
+          stroke-dashoffset: 100;
+        }
+        100% {
+          stroke-dashoffset: 0;
+        }
+      }
+
+      /* Styles de la section d'information */
+      .info-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 1.5rem 2rem;
+      }
+
+      .info-card h2 {
+        margin-top: 1.5rem;
+        font-size: 1.15rem;
+        color: #0f172a;
+        border-bottom: 2px solid #e2e8f0;
+        padding-bottom: 0.3rem;
+      }
+
+      .info-card h2:first-child {
+        margin-top: 0;
+      }
+
+      code {
+        background: #f1f5f9;
+        color: #0f172a;
+        padding: 0.15rem 0.4rem;
+        border-radius: 4px;
+        font-size: 0.9em;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="container">
+      <h1 class="title">Animer une signature SVG</h1>
+
+      <div class="signature-box">
+        <!--
+          viewBox="0 0 500 150" définit le repère interne (largeur 500, hauteur 150).
+          preserveAspectRatio="xMidYMid meet" garantit que le SVG reste visible et proportionnel.
+        -->
+        <svg
+          class="signature-svg"
+          viewBox="0 0 500 150"
+          preserveAspectRatio="xMidYMid meet"
+          xmlns="http://www.w3.org/2000/svg"
+          role="img"
+          aria-label="Animation de signature manuscrite"
+        >
+          <title>Signature</title>
+          <!-- pathLength="100" normalise la longueur totale du chemin à 100 -->
+          <path
+            class="signature-path"
+            pathLength="100"
+            d="M 30 100 C 45 30, 75 25, 65 100 C 60 130, 95 60, 115 80 C 125 90, 110 115, 130 100 C 150 85, 170 40, 185 35 C 195 32, 165 110, 195 105 C 220 100, 240 70, 260 85 C 275 95, 290 65, 315 80 C 335 92, 360 75, 390 85 C 415 93, 445 70, 470 75"
+          />
+        </svg>
+      </div>
+
+      <section class="info-card">
+        <h2>1. Comment changer la signature (le path SVG)</h2>
+        <ul>
+          <li>
+            Remplacez la valeur de l'attribut <code>d="..."</code> dans la balise
+            <code>&lt;path&gt;</code> par les coordonnées de votre propre signature (exportée depuis Figma, Illustrator, Inkscape, etc.).
+          </li>
+          <li>
+            <strong>Chemin ouvert :</strong> assurez-vous que le tracé ne se termine
+            <strong>pas</strong> par la lettre <code>Z</code> (ou <code>z</code>), sinon le trait se refermera sur son point de départ, et conservez <code>fill="none"</code>.
+          </li>
+          <li>
+            <strong>Proportions et visibilité :</strong> ajustez le <code>viewBox="0 0 largeur hauteur"</code> du <code>&lt;svg&gt;</code> pour qu'il corresponde aux dimensions de votre nouveau tracé. Le CSS (<code>width: 100%; height: auto;</code>) se chargera de le redimensionner sans jamais le couper ni le déformer.
+          </li>
+        </ul>
+
+        <h2>2. Comment modifier l'animation (vitesse, boucle, style)</h2>
+        <ul>
+          <li>
+            <strong>Vitesse :</strong> dans <code>animation: animateDash 3s ease-in-out infinite;</code>, changez <code>3s</code> (ex. <code>1.5s</code> pour plus rapide, <code>6s</code> pour plus lent).
+          </li>
+          <li>
+            <strong>Répétition :</strong> remplacez <code>infinite</code> par <code>forwards</code> pour que la signature se trace une seule fois et reste affichée à la fin, ou par <code>alternate infinite</code> pour un effet aller-retour.
+          </li>
+          <li>
+            <strong>Rythme (accélération) :</strong> remplacez <code>ease-in-out</code> par <code>linear</code> (vitesse constante) ou <code>ease-out</code> (rapide au début, doux à la fin).
+          </li>
+          <li>
+            <strong>Apparence du trait :</strong> modifiez <code>stroke</code> (couleur) et <code>stroke-width</code> (épaisseur) dans <code>.signature-path</code>.
+          </li>
+        </ul>
+
+        <h2>3. Pourquoi ce code si simple fonctionne-t-il ?</h2>
+        <p>
+          L'astuce repose sur trois propriétés complémentaires :
+        </p>
+        <ul>
+          <li>
+            <code>pathLength="100"</code> indique au navigateur de considérer que la longueur totale du tracé vaut <strong>100</strong>, quelle que soit sa taille réelle en pixels. Plus besoin de calculer la longueur exacte en JavaScript.
+          </li>
+          <li>
+            <code>stroke-dasharray: 100;</code> transforme le contour en un seul grand pointillé (un tiret de longueur 100 suivi d'un espace vide de longueur 100).
+          </li>
+          <li>
+            <code>stroke-dashoffset: 100;</code> décale ce tiret de 100 unités : au départ, seule la partie « vide » est visible, la signature semble donc effacée. L'animation <code>@keyframes</code> ramène simplement ce décalage à <code>0</code>, ce qui fait glisser le tiret le long du chemin et donne l'illusion d'une écriture en direct.
+          </li>
+        </ul>
+      </section>
+    </main>
+  </body>
+</html>
